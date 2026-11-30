@@ -17750,9 +17750,9 @@ function p73TrackerDefinition(ch){
  // A one-day ALL challenge needs each selected activity; one ANY action needs only one star.
  const mode=qualifyingDays&&goal===1&&ch.matchMode!=='any'?'linked':qualifyingDays?'days':'activities';
  const units=mode==='linked'?(items.length?items.map((entry,i)=>({...entry,number:i+1})): [{number:1,name:'Your chosen activity',icon:'🌷',kind:'task'}]):
-  Array.from({length:goal},(_,i)=>({number:i+1,name:mode==='days'?`Qualifying day ${i+1}`:`Completed activity ${i+1}`,icon:mode==='days'?'📅':'🌷',kind:mode}));
+  Array.from({length:goal},(_,i)=>({number:i+1,name:mode==='days'?`Day ${i+1}`:`Completed activity ${i+1}`,icon:mode==='days'?'📅':'🌷',kind:mode}));
  const ruleText=mode==='linked'?'Add one sticker after each linked activity is Guardian-confirmed.':mode==='days'?
-  `Add one sticker for each qualifying day (${ch.matchMode==='any'?'any selected activity':'all linked activities'} confirmed).`:
+  `Add one sticker for each day (${ch.matchMode==='any'?'any selected activity':'all linked activities'} confirmed).`:
   'Add one sticker for each eligible, Guardian-confirmed activity.';
  return {id:ch.id,title:ch.name,icon:ch.icon||'🏆',goal,mode,units,items,ruleText,period:ch.period,bonus:Number(ch.stars)||0};
 }
@@ -17764,7 +17764,7 @@ function p73CardPieces(def){
 function p73PrintCard(def,part,partIndex,partCount,copyNo){
  const isNamed=def.mode==='linked';
  const slots=part.map(item=>`<div class="slot ${isNamed?'named':'counted'}"><span class="star-hole" aria-hidden="true">☆</span><div class="slot-caption">${isNamed?`<strong>${p73Escape(item.icon)} ${p73Escape(item.name)}</strong><small>${p73Escape(item.kind)}</small>`:`<strong>${p73Escape(item.name)}</strong><small>Date: __________</small>`}</div></div>`).join('');
- const typename=isNamed?`${def.units.length} linked activities`:def.mode==='days'?`${def.goal} qualifying day${def.goal===1?'':'s'}`:`${def.goal} activities`;
+ const typename=isNamed?`${def.units.length} linked activities`:def.mode==='days'?`${def.goal} day${def.goal===1?'':'s'}`:`${def.goal} activities`;
  const partCaption=partCount>1?` · Part ${partIndex+1}/${partCount}`:'';
  return `<article class="tracker"><div class="tracker-inner"><div class="flowers">🌸 <span>✧ · ✧</span> 🌷</div><div class="kicker">MY LITTLE STAR GARDEN · LITTLE CHALLENGES</div><div class="tracker-title"><span class="tracker-icon">${p73Escape(def.icon)}</span><h2>${p73Escape(def.title)}</h2></div><div class="tracker-meta"><span>⭐ ${p73Escape(typename)}${p73Escape(partCaption)}</span><span class="bonus">+${p73Escape(def.bonus)} ⭐</span></div><div class="date-box">${def.period==='weekly'?'Week of:':'Challenge date(s):'} __________________</div><p class="instructions">${p73Escape(def.ruleText)}</p><div class="stamp-list ${isNamed?'list-mode':'star-mode'}">${slots}</div><div class="tracker-foot"><span>✿ Stick the stars as you grow!</span><span>Guardian: __________</span></div></div></article>`;
 }
@@ -17793,8 +17793,8 @@ function p73PrintDocument(ch){
  .cards-page{display:grid;grid-template-columns:repeat(2,105mm);grid-template-rows:repeat(2,148.5mm)}
  .tracker{width:105mm;height:148.5mm;padding:3.1mm;border:0.3mm dashed #b98aa6;break-inside:avoid;min-width:0;overflow:hidden}
  .tracker-inner{position:relative;width:100%;height:100%;border:0.45mm solid #ebc9dd;border-radius:4mm;background:linear-gradient(155deg,#fff9fc 0%,#fffefb 65%,#f5f6e8 100%);display:flex;flex-direction:column;padding:3.2mm 3.2mm 2.7mm;gap:1.4mm}
- .flowers{font-size:12pt;text-align:center;line-height:1}.flowers span{font-size:7pt;color:#d5a7bc;margin:0 2.5mm}.kicker{font-size:5.2pt;font-weight:900;letter-spacing:.08em;color:#ac789b;text-align:center}
- .tracker-title{display:flex;align-items:center;gap:2.2mm;justify-content:center;min-height:12mm}.tracker-icon{font-size:19pt}.tracker-title h2{font-size:12pt;line-height:1.12;margin:0;color:#78516b;text-align:center;overflow-wrap:anywhere;max-height:16mm;overflow:hidden}
+ .flowers{display:flex;align-items:center;justify-content:center;gap:4mm;font-size:10.5pt;line-height:1;padding-top:.8mm;min-height:7.5mm;text-align:center}.flowers span{font-size:6.2pt;color:#d5a7bc;letter-spacing:.14em;transform:translateY(-.15mm)}.kicker{font-size:5pt;font-weight:900;letter-spacing:.12em;color:#ac789b;text-align:center;padding-bottom:.4mm}
+ .tracker-title{display:flex;align-items:center;gap:2mm;justify-content:center;min-height:11.5mm}.tracker-icon{font-size:18pt}.tracker-title h2{font-size:11.4pt;line-height:1.1;margin:0;color:#78516b;text-align:center;overflow-wrap:anywhere;max-height:15mm;overflow:hidden}
  .tracker-meta{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:7.2pt;gap:2mm;color:#806079}.bonus{color:#ab8051;background:#fff1d6;padding:1.3mm 2mm;border-radius:4mm;white-space:nowrap}
  .date-box{font-size:7pt;color:#94778b}.instructions{font-size:6.7pt;line-height:1.24;color:#8b7082;margin:0;min-height:8mm}
  .stamp-list{flex:1;display:grid;align-content:start;overflow:hidden;min-height:0;padding-top:1mm}
@@ -17803,7 +17803,7 @@ function p73PrintDocument(ch){
  .star-hole{color:#bc8bac;font-weight:500;font-size:19pt;line-height:1;display:inline-flex;align-items:center;justify-content:center;width:14mm;height:14mm;border:.2mm dashed #e1b3cc;border-radius:50%;flex:none}
  .slot-caption{min-width:0;display:grid;align-content:center}.slot-caption strong{font-size:6.3pt;line-height:1.07;color:#705267;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.slot-caption small{font-size:5pt;line-height:1;color:#9f8696;text-transform:capitalize}
  .star-mode{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:17.7mm;gap:1.3mm;align-content:start}
- .star-mode::after{content:"🌱 Little good habits grow into big victories! 🌷";grid-column:1/-1;text-align:center;padding:4mm 0 1mm;font-size:7pt;color:#a97996;align-self:start}
+ .star-mode::after{content:"🌱 Little good habits grow into big victories! 🌷";grid-column:1/-1;text-align:center;padding:2.7mm 1mm .6mm;font-size:6.15pt;line-height:1.2;color:#a97996;align-self:start}
  .slot.counted{flex-direction:row;gap:1.5mm;align-items:center;justify-content:center;border:0.2mm solid #ead5e1;background:#fffdfd;border-radius:2.5mm}
  .counted .star-hole{font-size:19pt;height:14mm}.counted .slot-caption strong{font-size:7.1pt;white-space:normal;text-align:left}.counted .slot-caption small{font-size:5.8pt;text-align:left;white-space:nowrap}
  .tracker-foot{border-top:0.2mm solid #e7c8d9;padding-top:1.1mm;display:flex;align-items:center;justify-content:space-between;gap:2mm;font-size:5.7pt;color:#ad7698;font-weight:700}
@@ -17846,6 +17846,188 @@ const P73_CSS=String.raw`
 `;
 document.head.insertAdjacentHTML('beforeend',`<style id="${P73_BUILD}">${P73_CSS}</style>`);
 /* ===== End Phase 6F.2.16 ===== */
+/* ===== Phase 6F.2.17: Printable Challenge Studio — local print preferences only ===== */
+const P74_BUILD='mlsg-6f217-print-studio';
+const P74_STORAGE='mlsg-print-challenge-studio-v1';
+let p74Studio=null;
+const p74ValidDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s+'T12:00:00Z'));
+function p74AddDays(s,days){if(!p74ValidDate(s))s=p2Date();const dt=new Date(s+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+days);return dt.toISOString().slice(0,10);}
+function p74Week(s){if(!p74ValidDate(s))s=p2Date();const dt=new Date(s+'T12:00:00Z');const weekday=(dt.getUTCDay()+6)%7;return p74AddDays(s,-weekday);}
+function p74Human(s){return p74ValidDate(s)?new Date(s+'T12:00:00Z').toLocaleDateString('en-PH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'Not set';}
+function p74Short(s){return p74ValidDate(s)?new Date(s+'T12:00:00Z').toLocaleDateString('en-PH',{day:'numeric',month:'short',timeZone:'UTC'}):'Any date';}
+function p74Challenge(id){return (state.p2Challenges||[]).find(x=>x.id===id&&!x.archived);}
+function p74ChallengeList(){return (state.p2Challenges||[]).filter(x=>!x.archived).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));}
+function p74DefaultDates(def,start){const base=def.period==='weekly'&&def.mode!=='linked'?p74Week(start):start;return def.mode==='linked'?[]:Array.from({length:def.units.length},(_,i)=>p74AddDays(base,def.period==='weekly'?i%7:i));}
+function p74CardWarning(card,def){
+ if(def.mode==='linked'||def.period!=='weekly')return '';
+ if(def.mode==='days'&&def.goal>7)return 'This weekly Challenge needs more than seven distinct qualifying days. Adjust its goal before printing a dated tracker.';
+ const monday=p74Week(card.date),sunday=p74AddDays(monday,6),dates=(card.plannedDates||[]).filter(Boolean);
+ if(dates.some(d=>!p74ValidDate(d)||d<monday||d>sunday))return 'One or more planned sticker dates are outside this selected week. Adjust the dates before printing.';
+ if(def.mode==='days'&&new Set(dates).size!==dates.length)return 'Qualifying-day stickers must use different dates. Please choose unique planned dates.';
+ return '';
+}
+function p74MakeCard(id,date=p2Date()){
+ const ch=p74Challenge(id);if(!ch)throw new Error('Choose an available Challenge.');const def=p73TrackerDefinition(ch);
+ return {challengeId:id,date,until:'',plannedDates:p74DefaultDates(def,date)};
+}
+function p74NormalizeCard(card){
+ const ch=p74Challenge(card?.challengeId);if(!ch)return null;
+ const date=p74ValidDate(card.date)?card.date:p2Date(),def=p73TrackerDefinition(ch),generated=p74DefaultDates(def,date);
+ const planned=Array.isArray(card.plannedDates)?card.plannedDates:[];
+ const plannedDates=generated.map((fallback,i)=>p74ValidDate(planned[i])?planned[i]:fallback);
+ return {challengeId:ch.id,date,until:p74ValidDate(card.until)?card.until:'',plannedDates};
+}
+function p74Load(){try{const saved=JSON.parse(localStorage.getItem(P74_STORAGE)||'null');if(!saved||saved.version!==1)return null;return {printMode:['both','trackers','stickers'].includes(saved.printMode)?saved.printMode:'both',cards:(Array.isArray(saved.cards)?saved.cards:[]).slice(0,48).map(p74NormalizeCard).filter(Boolean),expanded:-1};}catch{return null;}}
+function p74Save(){if(!p74Studio)return;try{localStorage.setItem(P74_STORAGE,JSON.stringify({version:1,printMode:p74Studio.printMode,cards:p74Studio.cards}));}catch{/* Private browsing may prevent storage. Printing still works. */}}
+function p74Open(id){
+ const ch=p74Challenge(id)||p74ChallengeList()[0];if(!ch){notice('Create a Challenge before opening its printable studio.',true);return;}
+ const saved=p74Load();p74Studio=saved&&saved.cards.length?saved:{printMode:'both',cards:[p74MakeCard(ch.id)],expanded:-1};
+ if(!p74Studio.cards.some(c=>c.challengeId===ch.id)&&p74Studio.cards.length<48)p74Studio.cards.push(p74MakeCard(ch.id));
+ p74Draw();
+}
+function p74Close(){p74Save();p74Studio=null;document.getElementById('p74-studio-overlay')?.remove();}
+function p74PrintStats(){const all=p74Studio?.cards||[];let parts=0,stars=0;for(const card of all){const ch=p74Challenge(card.challengeId);if(!ch)continue;const def=p73TrackerDefinition(ch);parts+=p73CardPieces(def).length;stars+=def.units.length;}return {cards:all.length,parts,stars,pages:Math.ceil(parts/4)};}
+function p74CardRow(card,i){
+ const ch=p74Challenge(card.challengeId),def=ch&&p73TrackerDefinition(ch);if(!def)return '';
+ const weekly=def.period==='weekly';
+ const kind=def.mode==='linked'?`${def.units.length} linked activities`:`${def.goal} ${def.mode==='days'?'days':'activities'}`;
+ const hasDates=def.mode!=='linked';const planned=hasDates&&p74Studio.expanded===i;
+ const dateLabel=weekly&&def.mode!=='linked'?'Choose any day in the target week':'Challenge date / start date';
+ return `<div class="p74-card-row" data-p74-row="${i}">
+ <div class="p74-row-heading"><span class="p74-card-number">${i+1}</span><div class="p74-card-heading"><strong>${p73Escape(ch.icon||'🌷')} ${p73Escape(ch.name)}</strong><small>${p73Escape(kind)} · +${p73Escape(def.bonus)} ⭐</small></div><span class="p74-part-chip">${p73CardPieces(def).length} card${p73CardPieces(def).length===1?'':'s'}</span></div>
+ <div class="p74-config-grid"><label>Challenge<select data-p74-field="challenge" data-index="${i}">${p74ChallengeList().map(x=>`<option value="${p73Escape(x.id)}" ${x.id===ch.id?'selected':''}>${p73Escape(x.icon||'🌷')} ${p73Escape(x.name)}</option>`).join('')}</select></label>
+ <label>${dateLabel}<input type="date" data-p74-field="date" data-index="${i}" value="${p73Escape(card.date)}"></label></div>
+ <div class="p74-date-preview">📅 ${weekly&&def.mode!=='linked'?`Week: ${p74Human(p74Week(card.date))} – ${p74Human(p74AddDays(p74Week(card.date),6))}`:`Printed date: ${p74Human(card.date)}`}</div>
+ ${p74CardWarning(card,def)?`<p class="p74-card-warning">⚠️ ${p73Escape(p74CardWarning(card,def))}</p>`:''}
+ ${def.period==='all'?`<label class="p74-until-label">Optional end date <input type="date" data-p74-field="until" data-index="${i}" value="${p73Escape(card.until||'')}"></label>`:''}
+ ${hasDates?`<div class="p74-planned"><button type="button" class="p74-link-btn" data-p74-action="toggle-dates" data-index="${i}" aria-expanded="${planned?'true':'false'}">${planned?'▾ Hide':'▸ Edit'} individual planned sticker dates (${def.units.length})</button>
+ ${planned?`<div class="p74-sticker-dates">${def.units.map((unit,j)=>`<label><span>${j+1}. ${p73Escape(unit.name)}</span><input type="date" data-p74-field="planned" data-index="${i}" data-slot="${j}" value="${p73Escape(card.plannedDates[j]||'')}"></label>`).join('')}</div><p class="p74-help">These are planned dates, not a claim that the activities were completed. Change them to match your family's schedule.</p>`:''}</div>`:''}
+ <div class="p74-card-actions"><button type="button" class="btn btn-plain btn-small" data-p74-action="move-up" data-index="${i}" ${i===0?'disabled':''} aria-label="Move card up">↑ Move</button><button type="button" class="btn btn-plain btn-small" data-p74-action="move-down" data-index="${i}" ${i===p74Studio.cards.length-1?'disabled':''} aria-label="Move card down">↓ Move</button><button type="button" class="btn btn-soft btn-small" data-p74-action="copy" data-index="${i}" ${p74Studio.cards.length>=48?'disabled':''}>⧉ Copy</button><button type="button" class="btn btn-plain btn-small" data-p74-action="remove" data-index="${i}">✕ Remove</button></div>
+ </div>`;
+}
+function p74SlotPreview(card,index){if(!card)return `<div class="p74-mini-slot empty"><small>Card ${index+1}</small><span>Empty space</span></div>`;
+ const ch=p74Challenge(card.challengeId),def=ch&&p73TrackerDefinition(ch);if(!def)return `<div class="p74-mini-slot empty"><span>Unavailable Challenge</span></div>`;
+ const weeks=def.period==='weekly'&&def.mode!=='linked';return `<div class="p74-mini-slot"><small>Card ${index+1}</small><strong>${p73Escape(ch.icon||'🌷')} ${p73Escape(ch.name)}</strong><span>${weeks?`Week of ${p74Short(p74Week(card.date))}`:p74Short(card.date)}</span><span>${def.units.length} ⭐ · +${def.bonus} bonus</span></div>`;}
+function p74Draw(){
+ if(!p74Studio)return;
+ const old=document.getElementById('p74-studio-overlay');old?.remove();
+ const stats=p74PrintStats(),selected=p74Studio.cards;
+ const previews=[];
+ for(let i=0;i<Math.max(4,Math.ceil(selected.length/4)*4)&&i<48;i+=4){previews.push(`<div class="p74-preview-sheet"><div class="p74-preview-grid">${Array.from({length:4},(_,j)=>p74SlotPreview(selected[i+j],i+j)).join('')}</div><small>A4 sheet ${Math.floor(i/4)+1} · four A6 positions</small></div>`);}
+ const modal=document.createElement('div');modal.id='p74-studio-overlay';modal.className='p74-overlay';
+ modal.innerHTML=`<section class="p74-dialog" role="dialog" aria-modal="true" aria-labelledby="p74-title"><header class="p74-header"><div><p class="eyebrow">MY LITTLE STAR GARDEN · PRINT STUDIO</p><h2 id="p74-title">🌸 My Printable Challenges</h2><p class="p74-subtitle">Choose your Challenges, assign dates, and arrange your printable sheets.</p></div><button type="button" class="p74-close" data-p74-action="close" aria-label="Close Printable Challenge Studio">✕</button></header>
+ <div class="p74-modal-body"><section class="p74-section"><h3>01 · What would you like to print?</h3><div class="p74-modes">${[['both','🌟 Trackers + stickers'],['trackers','🌸 Trackers only'],['stickers','⭐ Stickers only']].map(([value,label])=>`<label class="p74-mode ${p74Studio.printMode===value?'active':''}"><input type="radio" name="p74-print-mode" value="${value}" ${p74Studio.printMode===value?'checked':''}> ${label}</label>`).join('')}</div></section>
+ <section class="p74-section"><div class="p74-section-title"><h3>02 · Cards & dates</h3><span class="p74-subcount">${stats.cards} chosen · ${stats.parts} printable A6 cards</span></div><p class="p74-hint">Mix Challenges and dates on one page. Large Challenges continue onto additional cards. Unused A6 positions stay blank.</p><div class="p74-toolbar"><button type="button" class="btn btn-rose btn-small" data-p74-action="add" ${p74Studio.cards.length>=48?'disabled':''}>＋ Add Challenge</button><button type="button" class="btn btn-soft btn-small" data-p74-action="next-week">📅 Next week</button><button type="button" class="btn btn-plain btn-small" data-p74-action="sequence">✨ Fill consecutive dates</button><button type="button" class="btn btn-plain btn-small" data-p74-action="reset">Reset layout</button></div><div class="p74-editor-list">${selected.length?selected.map(p74CardRow).join(''):'<div class="p74-empty-state">No Challenge cards selected. Add a Challenge or choose Stickers Only.</div>'}</div></section>
+ <section class="p74-section"><h3>03 · Your A4 layout</h3><p class="p74-hint">Each page fits four A6 trackers. The printed dates will appear on the actual artwork.</p><div class="p74-preview-pages">${previews.join('')}</div></section>
+ <div class="p74-safety-note">🔐 Printing is local to this device. It does not approve Challenges, award stars, or create Family Sync snapshots. The arrangement is remembered only in this browser.</div>
+ </div><footer class="p74-footer"><div class="p74-footer-summary">${stats.parts} A6 tracker card${stats.parts===1?'':'s'} · ${stats.pages} A4 tracker page${stats.pages===1?'':'s'} · ${stats.stars} stars needed before extras</div><div class="p74-footer-actions"><button type="button" class="btn btn-plain" data-p74-action="close">Cancel</button><button type="button" class="btn btn-primary" data-p74-action="preview">🖨️ Open Print Preview</button></div></footer></section>`;
+ document.body.append(modal);p74Save();
+}
+function p74ShiftCard(card,days){const copy={...card,date:p74AddDays(card.date,days),until:card.until?p74AddDays(card.until,days):'',plannedDates:(card.plannedDates||[]).map(s=>p74ValidDate(s)?p74AddDays(s,days):'')};return p74NormalizeCard(copy);}
+function p74MakeCopiesOf(index){const card=p74Studio.cards[index];if(!card||p74Studio.cards.length>=48)return;p74Studio.cards.splice(index+1,0,p74NormalizeCard({...card,plannedDates:[...card.plannedDates]}));p74Studio.expanded=-1;p74Draw();}
+function p74Sequence(){let cursor=p2Date();const counters=new Map();p74Studio.cards=p74Studio.cards.map(card=>{
+ const ch=p74Challenge(card.challengeId);if(!ch)return card;const key=ch.id,repeat=counters.get(key)||0,c=ch.period==='weekly'?p74Week(p74AddDays(cursor,7*repeat)):p74AddDays(cursor,repeat);counters.set(key,repeat+1);
+ const delta=Math.round((Date.parse(c+'T12:00:00Z')-Date.parse(card.date+'T12:00:00Z'))/86400000);return p74ShiftCard(card,delta);
+ });p74Draw();}
+function p74CardPrintMarkup(card,part,index,total){const ch=p74Challenge(card.challengeId);if(!ch)return '';
+ const def=p73TrackerDefinition(ch),weekly=def.period==='weekly'&&def.mode!=='linked';
+ const label=weekly?`Week: ${p74Human(p74Week(card.date))} – ${p74Human(p74AddDays(p74Week(card.date),6))}`:
+ `Date: ${p74Human(card.date)}${def.period==='all'&&card.until?' – '+p74Human(card.until):''}`;
+ let html=p73PrintCard(def,part,index,total,1);
+ html=html.replace(/<div class="date-box">[\s\S]*?<\/div>/,`<div class="date-box">${p73Escape(label)}</div>`);
+ if(def.mode!=='linked'){
+  let cursor=0;html=html.replace(/<small>Date: __________<\/small>/g,()=>{const unit=part[cursor++],offset=(def.units.findIndex(u=>u.number===unit.number));const d=card.plannedDates[offset];return `<small>${d?'Planned: '+p73Escape(p74Short(d)):'Any date in the period'}</small>`;});
+ }
+ return html;
+}
+function p74PrintDocument(){
+ if(!p74Studio)throw Error('Open the Printable Challenge Studio first.');
+ const active=p74ChallengeList()[0];if(!active)throw Error('No Challenges available.');
+ const sample=p73PrintDocument(active),style=sample.match(/<style>([\s\S]*?)<\/style>/i)?.[1];if(!style)throw Error('The printable template was not found.');
+ const printMode=p74Studio.printMode,trackers=[],required=p74PrintStats().stars;
+ for(const card of p74Studio.cards){const ch=p74Challenge(card.challengeId);if(!ch)continue;const warning=p74CardWarning(card,p73TrackerDefinition(ch));if(warning)throw Error(`“${ch.name}”: ${warning}`);}
+
+ if(printMode!=='stickers'){
+  for(const card of p74Studio.cards){const ch=p74Challenge(card.challengeId);if(!ch)continue;const parts=p73CardPieces(p73TrackerDefinition(ch));parts.forEach((part,i)=>trackers.push(p74CardPrintMarkup(card,part,i,parts.length)));}
+  if(!trackers.length)throw Error('Select at least one Challenge to print trackers.');
+ }
+ const pages=[];for(let i=0;i<trackers.length;i+=4){const cards=trackers.slice(i,i+4);while(cards.length<4)cards.push('<div class="p74-print-empty"></div>');pages.push(`<section class="a4-page cards-page">${cards.join('')}</section>`);}
+ if(printMode!=='trackers'){
+  const count=Math.max(80,Math.ceil((required+8)/80)*80);pages.push(p73StickerSheets(count));
+ }
+ const sheetCount=pages.length;
+ const extraCSS='.p74-print-empty{width:105mm;height:148.5mm;background:#fffefb}.cards-page .tracker{font-family:system-ui,-apple-system,Segoe UI,sans-serif}.date-box{font-weight:800;overflow-wrap:anywhere}.slot-caption small{white-space:normal}.p74-print-empty{break-inside:avoid}';
+ return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Little Star Garden · Printable Challenges</title><style>${style}\n${extraCSS}</style></head><body><header class="toolbar"><button class="primary" onclick="window.print()">🖨️ Print selected sheets</button><div class="description">${p74Studio.cards.length} selected Challenges · ${trackers.length} A6 trackers · ${sheetCount} total A4 sheet${sheetCount===1?'':'s'} · Print A4 portrait at Actual Size / 100% (not Fit to Page)</div></header><main class="papers">${pages.join('')}</main></body></html>`;
+}
+function p74DownloadDocument(html){const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='My-Little-Star-Garden-Printable-Challenge-Sheets.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function p74Preview(){let popup=null;try{popup=window.open('','_blank');const html=p74PrintDocument();p74Save();if(popup){popup.document.open();popup.document.write(html);popup.document.close();popup.focus();}else{p74DownloadDocument(html);notice('Pop-up blocked. Downloaded the printable HTML; open it to print.');}}
+ catch(err){try{popup?.close();}catch{}notice(err.message||'Could not prepare the printable sheets.',true);}}
+const p74OldChallengeDetail=p63ChallengeDetail;
+p63ChallengeDetail=function(ch){const root=document.createElement('div');root.innerHTML=p74OldChallengeDetail(ch);
+ root.querySelectorAll('[data-p73-action="tracker-print"]').forEach(button=>{button.removeAttribute('data-p73-action');button.dataset.p74Action='studio-open';button.textContent='🌸 Customize & Print Trackers';});return root.innerHTML;};
+function p74ClickAction(button){if(!p74Studio)return;const a=button.dataset.p74Action,i=Number(button.dataset.index);
+ if(a==='close'){p74Close();return;}
+ if(a==='preview'){p74Preview();return;}
+ if(a==='add'){if(p74Studio.cards.length>=48){notice('You can arrange up to 48 Challenge cards at once.',true);return;}const ch=p74ChallengeList()[0];if(!ch)return;p74Studio.cards.push(p74MakeCard(ch.id));p74Studio.expanded=-1;p74Draw();return;}
+ if(a==='copy'){p74MakeCopiesOf(i);return;}
+ if(a==='remove'){p74Studio.cards.splice(i,1);p74Studio.expanded=-1;p74Draw();return;}
+ if(a==='move-up'||a==='move-down'){const j=i+(a==='move-up'?-1:1);if(j>=0&&j<p74Studio.cards.length){[p74Studio.cards[i],p74Studio.cards[j]]=[p74Studio.cards[j],p74Studio.cards[i]];p74Studio.expanded=-1;p74Draw();}return;}
+ if(a==='toggle-dates'){p74Studio.expanded=p74Studio.expanded===i?-1:i;p74Draw();return;}
+ if(a==='next-week'){p74Studio.cards=p74Studio.cards.map(c=>p74ShiftCard(c,7));p74Draw();return;}
+ if(a==='sequence'){p74Sequence();return;}
+ if(a==='reset'){const ch=p74ChallengeList()[0];p74Studio={printMode:'both',cards:ch?[p74MakeCard(ch.id)]:[],expanded:-1};p74Draw();return;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-p74-action]');if(!button)return;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+ try{if(button.dataset.p74Action==='studio-open'){p74Open(button.dataset.id);return;}p74ClickAction(button);}catch(err){notice(err.message||'Printable Challenge Studio could not complete that action.',true);}
+},true);
+document.addEventListener('change',event=>{
+ if(!p74Studio)return;
+ const node=event.target;
+ if(node.name==='p74-print-mode') {p74Studio.printMode=node.value;p74Draw();return;}
+ if(!node.dataset.p74Field)return;
+ const i=Number(node.dataset.index),card=p74Studio.cards[i];if(!card)return;
+ const field=node.dataset.p74Field;
+ try{
+  if(field==='challenge'){p74Studio.cards[i]=p74MakeCard(node.value,card.date);}
+  if(field==='date'&&p74ValidDate(node.value)){
+   const ch=p74Challenge(card.challengeId),def=ch&&p73TrackerDefinition(ch);
+   const oldAnchor=def?.period==='weekly'&&def.mode!=='linked'?p74Week(card.date):card.date;
+   const newAnchor=def?.period==='weekly'&&def.mode!=='linked'?p74Week(node.value):node.value;
+   const delta=Math.round((Date.parse(newAnchor+'T12:00:00Z')-Date.parse(oldAnchor+'T12:00:00Z'))/86400000);
+   p74Studio.cards[i]={...p74ShiftCard(card,delta),date:node.value};
+  }
+  if(field==='until')card.until=p74ValidDate(node.value)?node.value:'';
+  if(field==='planned'){const slot=Number(node.dataset.slot);if(slot>=0&&slot<card.plannedDates.length)card.plannedDates[slot]=p74ValidDate(node.value)?node.value:'';}
+  p74Draw();
+ }catch(err){notice(err.message||'Could not update printable card.',true);}
+},true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&p74Studio){event.preventDefault();p74Close();}},true);
+const P74_CSS=String.raw`
+.p74-overlay{position:fixed;inset:0;z-index:100030;background:#40283da8;display:grid;place-items:center;padding:12px;overflow:hidden;font-family:inherit}
+.p74-dialog{width:min(100%,1180px);height:min(95dvh,950px);background:#fffafd;border:1px solid #e8c9db;border-radius:25px;box-shadow:0 26px 80px #291b2a58;display:flex;flex-direction:column;min-height:0;overflow:hidden;color:#674b61}
+.p74-header{padding:18px 22px 16px;border-bottom:1px solid #efd8e5;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex:none}
+.p74-header h2{font-size:clamp(1.35rem,3vw,2rem);font-weight:900;margin:3px 0 4px;color:#66465c}.p74-header .eyebrow{margin:0}.p74-subtitle{font-size:.88rem;margin:0;color:#8d7081;line-height:1.45}.p74-close{background:#fff4fa;border:1px solid #eccbdf;border-radius:12px;color:#865576;min-width:44px;min-height:44px;cursor:pointer;font-size:1.2rem}
+.p74-modal-body{overflow-y:auto;overscroll-behavior:contain;padding:20px 22px 28px;display:grid;gap:20px;min-height:0;flex:1;-webkit-overflow-scrolling:touch}
+.p74-section{border:1px solid #efd7e4;background:#fffdfb;border-radius:20px;padding:17px 18px;min-width:0}.p74-section h3{margin:0 0 11px;font-size:1.07rem;color:#774a66}.p74-hint{font-size:.82rem;color:#8b7282;line-height:1.5;margin:0 0 12px}.p74-section-title{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}.p74-subcount{font-size:.78rem;color:#91697f;font-weight:750}
+.p74-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.p74-mode{border:1px solid #ead0df;border-radius:14px;padding:12px 9px;background:#fff;display:flex;gap:8px;align-items:center;font-size:.87rem;font-weight:740;line-height:1.3;cursor:pointer}.p74-mode.active{background:#f8e2ed;border-color:#d99ebe}.p74-mode input{accent-color:#a75e88}
+.p74-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 13px}.p74-toolbar .btn{white-space:normal}.p74-editor-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.p74-card-row{border:1px solid #ebd4e1;border-radius:17px;background:#fff7fb;padding:13px;display:grid;gap:11px;min-width:0}
+.p74-row-heading{display:flex;gap:10px;align-items:center;min-width:0}.p74-card-number{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#eed7e7;color:#814a71;font-weight:900;flex:none}.p74-card-heading{min-width:0;flex:1;display:grid;gap:4px}.p74-card-heading strong{font-size:.94rem;line-height:1.3;overflow-wrap:anywhere}.p74-card-heading small{font-size:.76rem;color:#8b6f83}.p74-part-chip{font-size:.67rem;border-radius:50px;background:#f4e2ef;color:#956681;padding:6px 8px;white-space:nowrap}
+.p74-config-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}.p74-config-grid label,.p74-until-label{font-size:.76rem;color:#86667b;font-weight:800;display:grid;gap:5px;min-width:0}
+.p74-config-grid select,.p74-config-grid input,.p74-until-label input,.p74-sticker-dates input{width:100%;min-width:0;max-width:100%;min-height:43px;border-radius:10px;border:1px solid #dfc4d3;background:white;color:#5b4658;padding:8px 9px;font:inherit;font-size:.83rem}.p74-config-grid input[type=date]{display:block}.p74-card-warning{font-size:.75rem;font-weight:720;color:#986a37;border:1px solid #ecd1a3;background:#fff5e4;border-radius:9px;padding:9px;margin:0;line-height:1.5}.p74-date-preview{font-size:.75rem;color:#86677c;background:#fff;border-radius:9px;padding:7px 9px;line-height:1.4}
+.p74-planned{border-top:1px solid #eddee6;padding-top:10px;min-width:0}.p74-link-btn{background:transparent;border:0;color:#965d81;font-size:.78rem;font-weight:850;cursor:pointer;padding:5px 0;text-align:left}.p74-sticker-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}.p74-sticker-dates label{display:grid;gap:3px;font-size:.7rem;color:#76536b;min-width:0}.p74-sticker-dates label span{overflow-wrap:anywhere}.p74-help{font-size:.7rem;color:#987488;margin:7px 0 0}.p74-card-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.p74-card-actions .btn{min-height:38px;padding:7px 5px;font-size:.74rem;white-space:normal}
+.p74-preview-pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.p74-preview-sheet{border:1px solid #e7d2df;background:#fff6fa;padding:9px;border-radius:13px;display:grid;gap:6px}.p74-preview-sheet>small{text-align:center;font-size:.7rem;color:#906d83}.p74-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(90px,1fr));gap:5px;aspect-ratio:210/297}.p74-mini-slot{background:linear-gradient(145deg,#fff8fc,#f5f8ee);border:1px dashed #d99fbe;padding:7px;border-radius:9px;display:grid;align-content:center;text-align:center;gap:4px;min-width:0}.p74-mini-slot>*{max-width:100%;overflow-wrap:anywhere}.p74-mini-slot strong{font-size:.73rem;color:#764e68;line-height:1.2}.p74-mini-slot span{font-size:.66rem;color:#956b84}.p74-mini-slot small{font-size:.6rem;color:#9a7d90}.p74-mini-slot.empty{background:#fffdfa;opacity:.55}
+.p74-safety-note{font-size:.81rem;color:#735c6e;line-height:1.55;padding:13px;border:1px solid #e6d5e2;border-radius:13px;background:#f6eff8}
+.p74-footer{padding:13px 22px 17px;border-top:1px solid #efd8e5;background:#fffafd;flex:none;display:flex;align-items:center;justify-content:space-between;gap:11px;flex-wrap:wrap}.p74-footer-summary{font-size:.75rem;color:#8e7081;flex:1 1 240px}.p74-footer-actions{display:flex;gap:8px}.p74-footer-actions .btn{font-size:.85rem}
+.p74-empty-state{padding:25px;text-align:center;color:#93768a;background:#fff8fc;border:1px dashed #eed5e1;border-radius:13px;grid-column:1/-1}
+@media(max-width:760px){.p74-editor-list,.p74-preview-pages{grid-template-columns:1fr}.p74-modal-body{padding:14px}.p74-header{padding:16px}.p74-footer{padding:12px 14px}.p74-modes{grid-template-columns:1fr}.p74-section{padding:13px}.p74-card-actions .btn{font-size:.71rem}}
+@media(max-width:420px){.p74-dialog{border-radius:17px;height:97dvh}.p74-config-grid{grid-template-columns:1fr}.p74-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.p74-sticker-dates{grid-template-columns:1fr}.p74-footer-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.p74-footer-actions .btn{padding:8px;font-size:.78rem}}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P74_BUILD}">${P74_CSS}</style>`);
+/* ===== End Phase 6F.2.17 ===== */
+
 
 
 
