@@ -17029,6 +17029,829 @@ const P60_STYLES=String.raw`
 document.head.insertAdjacentHTML('beforeend',`<style id="${P60_BUILD}">${P60_STYLES}</style>`);
 /* ===== End Phase 6F.2.10 ===== */
 
+
+/* ===== Phase 6F.2.12 — Milestones + share cards + Challenge duplication =====
+   Visual changes and an unsaved duplicate-editor workflow only.
+   The star ledger, Family Sync, approvals, and stored awards are unchanged. */
+const P69_BUILD='mlsg-6f212-milestones-challenge-cards-20261120';
+state.p69DuplicateSource=null;
+
+// Milestone rows: move commands to their own row on small screens, keeping
+// the title's content column from being compressed to a single character.
+const p69PriorMilestonePage=p40MilestonePage;
+p40MilestonePage=function(){
+ const root=document.createElement('div');root.innerHTML=p69PriorMilestonePage();
+ const managed=[...root.querySelectorAll('.p40-path')].filter(el=>el.querySelector('[data-p40-action="milestone-edit"]'));
+ for(const path of managed){
+  path.classList.add('p69-milestone-list');
+  for(const row of path.querySelectorAll('.p40-pathrow')){
+   const grow=row.querySelector('.grow');if(grow)grow.classList.add('p69-milestone-details');
+   const controls=row.querySelector('.p2-actions');if(controls)controls.classList.add('p69-milestone-actions');
+   const icon=row.querySelector('.p40-path-icon');if(icon)icon.classList.add('p69-milestone-icon');
+  }
+ }
+ return root.innerHTML;
+};
+
+// Management buttons: Edit + Award side-by-side when awardable, then Duplicate
+// + Archive on the next row. All buttons remain independent and focusable.
+const p69PriorManage=guardianManage;
+guardianManage=function(){
+ const root=document.createElement('div');root.innerHTML=p69PriorManage();
+ if(state.p2ManageTab==='challenges'){
+  for(const edit of root.querySelectorAll('[data-p2-action="challenge-edit"]')){
+   const card=edit.closest('.p2-card'),actions=edit.closest('.p2-task-actions');
+   if(!card||!actions||actions.querySelector('[data-p69-action="challenge-duplicate"]'))continue;
+   card.classList.add('p69-challenge-card');actions.classList.add('p69-challenge-actions');
+   const award=actions.querySelector('[data-p2-action="challenge-award"]'),archive=actions.querySelector('[data-p2-action="challenge-archive"]');
+   edit.classList.add('p69-edit');award?.classList.add('p69-award');archive?.classList.add('p69-archive');
+   const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='btn btn-plain p2-mini p69-duplicate';
+   duplicate.dataset.p69Action='challenge-duplicate';duplicate.dataset.id=edit.dataset.id;duplicate.textContent='⧉ Duplicate';
+   actions.replaceChildren(edit,...(award?[award]:[]),duplicate,...(archive?[archive]:[]));
+  }
+ }
+ return root.innerHTML;
+};
+
+// Duplicate opens an UNSAVED, editable copy. No extra awards, challenge
+// requests or star records are copied or created until Save Challenge.
+const p69PriorChallengeEditor=p2ChallengeEditor;
+p2ChallengeEditor=function(){
+ const root=document.createElement('div');root.innerHTML=p69PriorChallengeEditor();
+ if(!state.p69DuplicateSource||state.p2ChallengeId)return root.innerHTML;
+ const source=state.p2Challenges.find(x=>x.id===state.p69DuplicateSource),form=root.querySelector('#p2-challenge-form');
+ if(!source||!form)return root.innerHTML;
+ const set=(name,value)=>{const n=form.querySelector(`[name="${name}"]`);if(n){n.value=String(value);n.setAttribute('value',String(value));}};
+ set('editId','');set('name',`${String(source.name||'Challenge')} (Copy)`.slice(0,90));
+ set('icon',source.icon||'🏆');set('targetCount',source.targetCount||1);set('stars',source.stars??0);
+ set('period',source.period||'weekly');set('matchMode',source.matchMode||'all');for(const name of ['period','matchMode']){const select=form.querySelector(`[name="${name}"]`);select?.querySelectorAll('option').forEach(option=>{if(option.value===select.value)option.setAttribute('selected','');else option.removeAttribute('selected');});}
+ const days=form.querySelector('[name="distinctDays"]');if(days){days.checked=!!source.distinctDays;if(days.checked)days.setAttribute('checked','');else days.removeAttribute('checked');}
+ const saved=new Set(p64ChallengeItems(source).map(x=>x.kind+':'+x.id));
+ form.querySelectorAll('[name="linkedItems"]').forEach(input=>{input.checked=saved.has(input.value);if(input.checked)input.setAttribute('checked','');else input.removeAttribute('checked');});
+ const dynamic=new Set(source.autoIncludeKinds||[]);
+ form.querySelectorAll('[name="autoIncludeKinds"]').forEach(input=>{input.checked=dynamic.has(input.value);if(input.checked)input.setAttribute('checked','');else input.removeAttribute('checked');});
+ const summary=form.querySelector('#p64-ch-selected');if(summary)summary.textContent=`${saved.size} linked activities copied · Review before saving`;
+ root.querySelector('.page-title')?.replaceChildren(document.createTextNode('Duplicate Challenge 🏆'));
+ form.insertAdjacentHTML('afterbegin','<p class="p69-duplicate-hint">This is a new, unsaved challenge. Its linked activities and settings are copied, but no approval or star award is duplicated. Existing activity history may qualify toward the new challenge once saved.</p>');
+ return root.innerHTML;
+};
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-p69-action="challenge-duplicate"]');
+ if(button){
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!safeGuardian()){notice('Guardian access is required.',true);return;}
+  const source=state.p2Challenges.find(ch=>ch.id===button.dataset.id);
+  if(!source){notice('Challenge not found.',true);return;}
+  state.p69DuplicateSource=source.id;state.p2ChallengeId=null;state.guardianTab='challenge-editor';render();return;
+ }
+ const other=event.target.closest?.('[data-p2-action="challenge-new"],[data-p2-action="challenge-edit"],[data-p2-action="manage-back"]');
+ if(other)state.p69DuplicateSource=null;
+},true);
+document.addEventListener('submit',event=>{
+ if(event.target.id==='p2-challenge-form')state.p69DuplicateSource=null;
+},true);
+
+function p69Palette(){
+ return state.p35CardTheme==='stars'?{paper:'#fffefe',bg:'#f3effe',panel:'#f8f5ff',soft:'#f0e9ff',line:'#d9c8ed',ink:'#665575',muted:'#8e79ae',good:'#517d69',gold:'#b5965b'}:
+ state.p35CardTheme==='meadow'?{paper:'#fffef9',bg:'#fff9ec',panel:'#fff9ef',soft:'#fff0d6',line:'#ebd2a9',ink:'#716045',muted:'#a88b5d',good:'#57785f',gold:'#a58952'}:
+ {paper:'#fffdfc',bg:'#fff1f8',panel:'#fff6fa',soft:'#fde8f2',line:'#ebbbd5',ink:'#744763',muted:'#ba6794',good:'#4f785e',gold:'#b5965b'};
+}
+function p69Rounded(ctx,x,y,w,h,r,fill,line){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(line){ctx.strokeStyle=line;ctx.lineWidth=2;ctx.stroke();}}
+function p69Lines(ctx,raw,maxWidth,font,maxLines=2){
+ ctx.font=font;const result=[];let s='';
+ for(const word of String(raw||'').split(/\s+/)){
+  const next=s?s+' '+word:word;
+  if(s&&ctx.measureText(next).width>maxWidth){result.push(s);s=word;}else s=next;
+  if(ctx.measureText(s).width>maxWidth){let part='';for(const ch of Array.from(s)){if(part&&ctx.measureText(part+ch).width>maxWidth){result.push(part);part=ch;}else part+=ch;}s=part;}
+ }
+ if(s)result.push(s);if(result.length>maxLines){const excess=result.slice(maxLines-1).join(' ');result.length=maxLines;let last=excess;while(last&&ctx.measureText(last+'…').width>maxWidth)last=last.slice(0,-1);result[maxLines-1]=last+'…';}
+ return result;
+}
+function p69DrawRequirement(ctx,e,x,y,w,h,p){
+ p69Rounded(ctx,x,y,w,h,22,p.paper,p.line);
+ ctx.textAlign='left';ctx.fillStyle=e.ok?p.good:p.muted;ctx.font='700 49px system-ui';ctx.fillText(e.ok?'✓':'○',x+24,y+75);
+ ctx.font='600 40px system-ui';ctx.fillStyle=p.ink;
+ const titleLines=p69Lines(ctx,String(e.icon||'🌷')+' '+String(e.name||'Activity'),w-250,'600 40px system-ui',2);
+ titleLines.forEach((s,i)=>ctx.fillText(s,x+90,y+52+i*45));
+ ctx.fillStyle=e.ok?p.good:p.muted;ctx.font='700 29px system-ui';ctx.textAlign='right';
+ ctx.fillText(e.ok?'Done':e.excused?'Excused':'Needed',x+w-22,y+75);
+ ctx.textAlign='left';
+}
+function p69HumanDate(raw){try{return new Date(String(raw)+'T12:00:00').toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'});}catch{return String(raw||'today');}}
+
+// Add individually verified routine steps to the actual guardian-approved PNG.
+// Use the preexisting keepsake header and hero, then a matching full-width
+// steps panel; unlike a routine award, this adds NO wallet transaction.
+const p69PreviousAchievement=p68DrawCard;
+p68DrawCard=function(record,guardianName){
+ if(record?.kind!=='routine')return p69PreviousAchievement(record,guardianName);
+ const base=p69PreviousAchievement(record,guardianName),r=record.obj,day=record.date,p=p69Palette();
+ const data=p45RoutineState(r,day),entries=(data.members||[]);
+ const rows=Math.ceil(entries.length/2),rowH=117,top=1295,boxH=Math.max(240,rows*rowH+38);
+ const height=top+boxH+170,c=document.createElement('canvas');c.width=2400;c.height=height;const ctx=c.getContext('2d');
+ if(!ctx)return base;
+ ctx.fillStyle=p.bg;ctx.fillRect(0,0,c.width,c.height);p69Rounded(ctx,42,40,2316,height-80,47,p.paper,p.line);
+ ctx.drawImage(base,0,0,2400,1125,0,0,2400,1125);
+ ctx.fillStyle=p.paper;ctx.fillRect(78,1115,2244,height-1195);
+ ctx.fillStyle=p.ink;ctx.font='800 51px system-ui';ctx.fillText('MY LITTLE ROUTINE STEPS',154,1210);
+ ctx.fillStyle=p.muted;ctx.font='500 31px system-ui';ctx.fillText(`${data.done} completed · ${data.excused} excused · ${Math.max(0,data.total-data.done-data.excused)} still needed`,155,1261);
+ p69Rounded(ctx,147,top,2106,boxH,36,p.panel,p.line);
+ entries.forEach((m,i)=>{
+  const col=i%2,row=Math.floor(i/2),w=998,x=168+col*1048,y=top+19+row*rowH;
+  const e={name:m.task?.name||'Routine step',icon:m.task?.icon||'🌱',ok:!!m.credited,excused:!!m.excused};
+  p69DrawRequirement(ctx,e,x,y,w,104,p);
+
+ });
+ ctx.strokeStyle=p.line;ctx.beginPath();ctx.moveTo(147,height-119);ctx.lineTo(2253,height-119);ctx.stroke();
+ ctx.fillStyle=p.muted;ctx.font='500 28px system-ui';ctx.fillText('Little steps, lovely progress · No extra stars for the routine container',155,height-72);
+ ctx.textAlign='right';ctx.fillText(`Approved by ${String(guardianName||'Guardian').slice(0,35)}`,2245,height-72);ctx.textAlign='left';
+ return c;
+};
+
+// Extend only the in-progress Challenge postcard with its actual linked
+// requirements, evaluated on the same activity date as the shared progress.
+// Completed three-star certificates stay unchanged.
+const p69PriorChallengeCard=p50PaintChallengeCard;
+p50PaintChallengeCard=function(record,guardianName){
+ const base=p69PriorChallengeCard(record,guardianName);
+ if(record?.mode==='certificate'||!record?.obj)return base;
+ const p=p69Palette(),raw=p64ChallengeItems(record.obj),day=record.date||p2Date();
+ const entries=raw.map(item=>({...p64EntryInfo(item,day),kind:item.kind}));
+ const checked=entries.filter(x=>x.ok).length,missing=entries.length-checked;
+ const rows=Math.ceil(entries.length/2),top=1515,rowH=117,boxH=Math.max(235,rows*rowH+42);
+ const height=top+boxH+169,c=document.createElement('canvas');c.width=2400;c.height=height;const ctx=c.getContext('2d');if(!ctx)return base;
+ ctx.fillStyle=p.bg;ctx.fillRect(0,0,2400,height);p69Rounded(ctx,42,40,2316,height-80,47,p.paper,p.line);
+ ctx.drawImage(base,0,0,2400,1360,0,0,2400,1360);
+ ctx.fillStyle=p.paper;ctx.fillRect(76,1350,2248,height-1420);
+ ctx.fillStyle=p.ink;ctx.font='800 52px system-ui';ctx.fillText(`Today's linked activities`,155,1434);
+ ctx.fillStyle=p.muted;ctx.font='500 31px system-ui';ctx.fillText(`${p69HumanDate(day)} · ${checked} of ${entries.length} confirmed · ${missing} still needed today`,155,1490);
+ p69Rounded(ctx,147,top,2106,boxH,36,p.panel,p.line);
+ if(!entries.length){ctx.font='500 39px system-ui';ctx.fillStyle=p.muted;ctx.fillText('No linked activities configured.',195,top+110);}
+ entries.forEach((e,i)=>{const col=i%2,row=Math.floor(i/2),x=169+col*1048,y=top+18+row*rowH;p69DrawRequirement(ctx,e,x,y,998,103,p);});
+ const footer=height-103;ctx.strokeStyle=p.line;ctx.beginPath();ctx.moveTo(146,footer-16);ctx.lineTo(2254,footer-16);ctx.stroke();
+ ctx.fillStyle=p.ink;ctx.font='500 31px system-ui';
+ const message=missing?`${missing} more linked activit${missing===1?'y':'ies'} to confirm for today.`:'All linked activities confirmed for today!';
+ ctx.fillText(message,155,footer+36);
+ ctx.textAlign='right';ctx.fillStyle=p.muted;ctx.font='500 28px system-ui';ctx.fillText(`Approved by ${String(guardianName||'Guardian').slice(0,28)}`,2240,footer+36);ctx.textAlign='left';
+ return c;
+};
+
+const P69_CSS=String.raw`
+#app .p69-milestone-list{display:grid!important;gap:12px;max-height:none!important;overflow:visible!important;min-width:0}
+#app .p69-milestone-list .p40-pathrow{display:grid!important;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;column-gap:14px;row-gap:10px;min-width:0;padding:16px;background:#fffafd;border-radius:18px}
+#app .p69-milestone-list .p69-milestone-details{min-width:0;overflow-wrap:break-word;word-break:normal;white-space:normal}
+#app .p69-milestone-list .p69-milestone-details strong{display:block;line-height:1.3;overflow-wrap:break-word;word-break:normal}
+#app .p69-milestone-list .p69-milestone-details p{line-height:1.5;overflow-wrap:break-word;word-break:normal}
+#app .p69-milestone-list .p69-milestone-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;min-width:0}
+#app .p69-milestone-list .p69-milestone-actions .chip{max-width:100%;min-width:0;white-space:normal;text-align:center;overflow-wrap:break-word}
+#app .p69-milestone-list .p69-milestone-actions .btn{min-height:44px;white-space:normal}
+#app .p69-challenge-card .p69-challenge-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin-top:auto!important;align-items:stretch!important}
+#app .p69-challenge-actions>.btn{display:flex!important;align-items:center!important;justify-content:center!important;min-height:46px!important;width:100%!important;max-width:none!important;min-width:0!important;grid-column:auto!important;order:unset!important;white-space:normal!important;text-align:center!important;margin:0!important}
+#app .p69-challenge-actions>.p69-archive{background:#fff5fa}
+#app .p69-challenge-actions:not(:has(.p69-award))>.p69-archive{grid-column:1/-1!important}
+#app .p69-duplicate-hint{padding:13px 15px;background:#fff7e9;border:1px solid #eed9b7;border-radius:15px;color:#86694e;line-height:1.5;font-size:.88rem;margin:0 0 15px}
+@media(max-width:700px){
+ #app .p69-milestone-list .p40-pathrow{grid-template-columns:50px minmax(0,1fr)!important;align-items:start;gap:9px 13px;padding:14px 13px}
+ #app .p69-milestone-list .p69-milestone-icon{grid-column:1;grid-row:1;align-self:center;min-width:0}
+ #app .p69-milestone-list .p69-milestone-details{grid-column:2;grid-row:1;min-width:0}
+ #app .p69-milestone-list .p69-milestone-actions{grid-column:1/-1;grid-row:2;justify-content:flex-start;flex-wrap:wrap;max-width:100%;padding-top:6px}
+ #app .p69-milestone-list .p69-milestone-actions>.btn{flex:1 1 96px}
+ #app .p69-milestone-list .p69-milestone-actions .chip{font-size:.82rem;line-height:1.35;padding:9px 12px}
+}
+@media(max-width:390px){#app .p69-challenge-card .p69-challenge-actions{gap:7px!important}#app .p69-challenge-actions>.btn{font-size:.86rem!important}}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P69_BUILD}">${P69_CSS}</style>`);
+
+/* ===== Phase 6F.2.13: share-card polish and milestone reward badge UI ===== */
+const P70_BUILD='mlsg-6f213-share-card-polish-20261120';
+
+function p70Round(ctx,x,y,w,h,r,fill,stroke=null,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
+function p70Font(size,weight=600){return `${weight} ${size}px system-ui, -apple-system, 'Segoe UI', sans-serif`;}
+function p70Wrap(ctx,text,maxWidth,font,maxLines=3){ctx.font=font;const words=String(text||'').trim().split(/\s+/).filter(Boolean);const lines=[];let current='';for(const word of words){const next=current?current+' '+word:word;if(current&&ctx.measureText(next).width>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);if(lines.length>maxLines){let tail=lines.slice(maxLines-1).join(' ');while(tail&&ctx.measureText(tail+'…').width>maxWidth)tail=tail.slice(0,-1);lines.length=maxLines;lines[maxLines-1]=tail+'…';}return lines.length?lines:[''];}
+function p70DrawLines(ctx,text,x,y,maxWidth,size,color,weight=700,lineHeight=null,maxLines=3,align='left'){
+ ctx.save();ctx.font=p70Font(size,weight);ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic';
+ const lines=p70Wrap(ctx,text,maxWidth,p70Font(size,weight),maxLines);const lh=lineHeight||Math.round(size*1.28);
+ lines.forEach((line,i)=>ctx.fillText(line,x,y+i*lh,maxWidth));ctx.restore();return lines.length*lh;
+}
+function p70Pill(ctx,x,y,w,h,text,fill,stroke,color,weight=700,size=30,align='center'){
+ p70Round(ctx,x,y,w,h,h/2,fill,stroke,2);
+ ctx.save();ctx.fillStyle=color;ctx.font=p70Font(size,weight);ctx.textAlign=align;ctx.textBaseline='middle';
+ ctx.fillText(text,align==='left'?x+28:x+w/2,y+h/2+1,w-40);ctx.restore();
+}
+function p70KindLabel(kind){return kind==='routine'?'Routine achievement':'Quest achievement';}
+function p70AchievementCard(record,guardianName){
+ const kind=record?.kind,obj=record?.obj,date=record?.date||p2Date(); if(!obj||!['task','routine'].includes(kind)) return null;
+ const p=p69Palette(); const icon=String(obj.icon||(kind==='routine'?'📋':'🌷'));
+ const prettyDate=p69HumanDate(date),guardian=String(guardianName||'Guardian').slice(0,35);
+ const isRoutine=kind==='routine';
+ const data=isRoutine?p45RoutineState(obj,date):null,entries=isRoutine?(data.members||[]):[];
+ const rows=isRoutine?Math.max(1,Math.ceil(entries.length/2)):0,stepRowH=168;
+ const stepBlockH=isRoutine?Math.max(325,rows*stepRowH+118):0;
+ const canvas=document.createElement('canvas');canvas.width=2400;canvas.height=isRoutine?(1040+stepBlockH+190):1600;const ctx=canvas.getContext('2d');if(!ctx)return null;
+ ctx.fillStyle=p.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+ p70Round(ctx,42,40,2316,canvas.height-80,48,p.paper,p.line,3);
+ p70Round(ctx,82,78,2236,canvas.height-156,34,p.paper,p.line,1);
+ // Header
+ ctx.fillStyle=p.muted;ctx.font=p70Font(28,800);ctx.textAlign='center';ctx.fillText('MY LITTLE STAR GARDEN',1200,148);
+ ctx.fillStyle=p.ink;ctx.font=p70Font(88,800);ctx.fillText(isRoutine?'My Lovely Routine':'A Little Achievement',1200,278);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(40,560);ctx.fillText(isRoutine?'Tiny steps completed with care':'A quest completed with effort and heart',1200,342);
+ // Hero card
+ p70Round(ctx,160,405,2080,isRoutine?470:760,46,p.soft,p.line,3);
+ p70Round(ctx,250,490,350,350,44,p.panel,p.line,2);
+ ctx.fillStyle=p.ink;ctx.font='220px serif';ctx.textAlign='center';ctx.fillText(icon,425,722);
+ const titleMaxW=1340;
+ const nameY=525;
+ const titleH=p70DrawLines(ctx,String(obj.name||'Little achievement'),680,nameY,titleMaxW,84,p.ink,800,100,3,'left');
+ const subtitleY=nameY+titleH+4;
+ const subtitle=isRoutine?'Every step inside the routine helped this little win.':'Today I finished this little quest and earned another happy memory.';
+ const subH=p70DrawLines(ctx,subtitle,680,subtitleY,titleMaxW,38,p.muted,560,52,3,'left');
+ // Pills
+ let pillY=subtitleY+subH+20;
+ p70Pill(ctx,680,pillY,360,64,isRoutine?'🌷 Routine completed':'✨ Quest completed',p.paper,p.line,p.ink,760,31);
+ p70Pill(ctx,1060,pillY,405,64,prettyDate,p.paper,p.line,p.ink,650,31);
+ if(isRoutine){
+   p70Pill(ctx,1485,pillY,300,64,`${data.done}/${data.total} steps`,p.paper,p.line,p.ink,760,31);
+   p70Pill(ctx,1805,pillY,255,64,`${data.excused} excused`,p.paper,p.line,p.ink,700,31);
+   pillY+=90;
+   p70Pill(ctx,680,pillY,690,64,'Routine containers do not add extra stars',p.paper,p.line,p.muted,700,29);
+ }else{
+   const stars=Math.max(0,Number(obj.stars)||0);
+   p70Pill(ctx,1485,pillY,310,64,`⭐ ${stars} star${stars===1?'':'s'} earned`,p.paper,p.line,p.ink,760,31);
+   p70Pill(ctx,1815,pillY,245,64,'🎉 Nice job!',p.paper,p.line,p.ink,760,31);
+ }
+ // Highlight note / compact summary area to reduce empty space.
+ const noteY=isRoutine?pillY+104:pillY+104;
+ p70Round(ctx,680,noteY,1300,isRoutine?158:240,28,p.paper,p.line,2);
+ ctx.fillStyle=p.ink;ctx.font=p70Font(34,780);ctx.textAlign='left';ctx.fillText(isRoutine?'What makes this routine special':'A lovely little win worth sharing',720,noteY+52);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(31,540);
+ const note=isRoutine?`Completed ${data.done} of ${data.total} step${data.total===1?'':'s'}${data.excused?`, with ${data.excused} excused`:''}. Every checked step below helped finish this routine.`:`A Guardian approved this quest, so it is ready to save or share with family. The stars were earned from this quest itself.`;
+ p70DrawLines(ctx,note,720,noteY+100,1230,31,p.muted,540,42,isRoutine?3:4,'left');
+ // Footer line inside hero for task only to keep hero full.
+ if(!isRoutine){
+   p70Pill(ctx,720,noteY+166,455,54,`Approved by ${guardian}`,p.soft,p.line,p.ink,680,28,'left');
+ }
+ // Steps panel for routines
+ if(isRoutine){
+   const top=930;ctx.fillStyle=p.ink;ctx.font=p70Font(52,800);ctx.fillText('My routine steps',160,top);
+   ctx.fillStyle=p.muted;ctx.font=p70Font(31,560);ctx.fillText(`${data.done} completed · ${data.excused} excused · ${Math.max(0,data.total-data.done-data.excused)} still needed on this day`,160,top+52);
+   p70Round(ctx,148,top+92,2104,stepBlockH,36,p.panel,p.line,2);
+   entries.forEach((m,i)=>{
+     const col=i%2,row=Math.floor(i/2),x=182+col*1020,y=top+122+row*stepRowH,w=980,h=136;
+     const item={name:m.task?.name||'Routine step',icon:m.task?.icon||'🌱',ok:!!m.credited,excused:!!m.excused};
+     p70Round(ctx,x,y,w,h,24,p.paper,p.line,2);
+     ctx.fillStyle=item.ok?p.good:item.excused?p.gold:p.muted;ctx.font=p70Font(48,800);ctx.fillText(item.ok?'✓':item.excused?'•':'○',x+28,y+86);
+     const lines=p70Wrap(ctx,`${item.icon} ${item.name}`,w-260,p70Font(38,700),2);ctx.fillStyle=p.ink;ctx.font=p70Font(38,700);ctx.textAlign='left';
+     lines.forEach((line,idx)=>ctx.fillText(line,x+92,y+54+idx*44));
+     ctx.fillStyle=item.ok?p.good:item.excused?p.gold:p.muted;ctx.font=p70Font(30,760);ctx.textAlign='right';
+     ctx.fillText(item.ok?'Completed':item.excused?'Excused':'Still needed',x+w-26,y+83);
+   });
+   ctx.strokeStyle=p.line;ctx.beginPath();ctx.moveTo(150,canvas.height-124);ctx.lineTo(2250,canvas.height-124);ctx.stroke();
+   p70Pill(ctx,150,canvas.height-102,520,58,`Approved by ${guardian}`,p.paper,p.line,p.ink,680,29,'left');
+   ctx.textAlign='right';ctx.fillStyle=p.muted;ctx.font=p70Font(29,540);ctx.fillText('Little steps, lovely progress',2242,canvas.height-63);
+ }else{
+   ctx.strokeStyle=p.line;ctx.beginPath();ctx.moveTo(150,1438);ctx.lineTo(2250,1438);ctx.stroke();
+   ctx.fillStyle=p.muted;ctx.font=p70Font(31,540);ctx.textAlign='center';ctx.fillText('A tiny keepsake from your star garden',1200,1498);
+ }
+ return canvas;
+}
+const p70PriorAchievementCard=p68DrawCard;
+p68DrawCard=function(record,guardianName){
+ const custom=p70AchievementCard(record,guardianName);return custom||p70PriorAchievementCard(record,guardianName);
+};
+
+const p70PriorMilestonePage=p40MilestonePage;
+p40MilestonePage=function(){
+ const root=document.createElement('div');root.innerHTML=p70PriorMilestonePage();
+ root.querySelectorAll('.p40-pathrow').forEach(row=>{
+  const edit=row.querySelector('[data-p40-action="milestone-edit"]');if(!edit)return;
+  const m=state.p40Milestones.find(x=>x.id===edit.dataset.id);if(!m||m.rewardType!=='stars')return;
+  const details=row.querySelector('.p69-milestone-details,.grow');const desc=details?.querySelector('.muted, .muted.tiny');
+  if(desc)desc.textContent=`${money(m.stars)} lifetime stars required · +${money(m.bonusStars||0)} ⭐ one-time reward`;
+  if(details&&!details.querySelector('.p70-milestone-auto')){
+   details.insertAdjacentHTML('beforeend',`<div class="p70-milestone-meta"><span class="p70-milestone-auto">✨ Awarded automatically when this milestone is reached</span></div>`);
+  }
+  const actions=row.querySelector('.p69-milestone-actions,.p2-actions');
+  const chips=[...row.querySelectorAll('.chip')];
+  chips.forEach(ch=>{if(/Awarded automatically at the milestone/i.test(ch.textContent.trim())){ch.textContent='Automatic';ch.classList.add('p70-auto-short');}});
+ });
+ return root.innerHTML;
+};
+
+const p70PriorChallengeCard=p50PaintChallengeCard;
+p50PaintChallengeCard=function(record,guardianName){
+ if(record?.mode==='certificate'||!record?.obj)return p70PriorChallengeCard(record,guardianName);
+ const p=p69Palette(),ch=record.obj,day=record.date||p2Date(),goal=Math.max(1,Number(record.goal)||1),progress=Math.max(0,Number(record.progress)||0),percent=Math.max(0,Math.min(100,Math.round(progress/goal*100)));
+ const entries=p64ChallengeItems(ch).map(item=>({...p64EntryInfo(item,day),kind:item.kind}));
+ const checked=entries.filter(x=>x.ok).length,missing=Math.max(0,entries.length-checked),rows=Math.max(1,Math.ceil(entries.length/2)),rowH=150;
+ const listH=Math.max(290,rows*rowH+110),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=1160+listH+170;const ctx=canvas.getContext('2d');if(!ctx)return p70PriorChallengeCard(record,guardianName);
+ const theme=state.p35CardTheme==='stars'?'stars':state.p35CardTheme==='meadow'?'meadow':'blossom';
+ const guardian=String(guardianName||'Guardian').slice(0,30),prettyDate=p69HumanDate(day),bonus=Math.max(0,Number(ch.stars)||0);
+ ctx.fillStyle=p.bg;ctx.fillRect(0,0,2400,canvas.height);
+ p70Round(ctx,42,40,2316,canvas.height-80,48,p.paper,p.line,3);
+ p70Round(ctx,82,78,2236,canvas.height-156,34,p.paper,p.line,1);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(28,800);ctx.textAlign='center';ctx.fillText('MY LITTLE STAR GARDEN',1200,148);
+ ctx.fillStyle=p.ink;ctx.font=p70Font(92,800);ctx.fillText('I’m Growing My Challenge',1200,274);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(39,560);ctx.fillText('A little progress card to share with family',1200,334);
+ // Main challenge summary panel
+ p70Round(ctx,160,398,2080,570,48,p.soft,p.line,3);
+ p70Round(ctx,240,490,320,320,42,p.panel,p.line,2);
+ ctx.fillStyle=p.ink;ctx.font='210px serif';ctx.fillText(String(ch.icon||'🌱'),400,692);
+ const nameH=p70DrawLines(ctx,String(ch.name||'My Challenge'),640,510,1370,82,p.ink,800,96,3,'left');
+ const subtitleY=512+nameH;ctx.fillStyle=p.muted;ctx.font=p70Font(38,560);ctx.textAlign='left';ctx.fillText('Practicing little good habits every day.',640,subtitleY+18);
+ // Progress bar inside the same panel
+ ctx.fillStyle=p.ink;ctx.font=p70Font(46,760);ctx.fillText(`${Math.min(progress,goal)} of ${goal} done`,640,subtitleY+110);
+ p70Pill(ctx,1695,subtitleY+52,260,58,`${percent}%`,p.paper,p.line,p.ink,760,30);
+ const barY=subtitleY+136; p70Round(ctx,640,barY,1315,58,29,theme==='stars'?'#ddd5ef':theme==='meadow'?'#f1e4c4':'#f2dbe7');
+ if(progress>0)p70Round(ctx,640,barY,Math.max(38,1315*Math.min(1,progress/goal)),58,29,p.muted);
+ const chipY=barY+92;
+ p70Pill(ctx,640,chipY,430,62,`${checked} linked item${checked===1?'':'s'} confirmed`,p.paper,p.line,p.ink,700,29,'left');
+ p70Pill(ctx,1090,chipY,320,62,`${missing} still needed`,p.paper,p.line,p.ink,700,29,'left');
+ p70Pill(ctx,1430,chipY,275,62,`+${bonus} ⭐ bonus`,p.paper,p.line,p.ink,760,29,'left');
+ p70Pill(ctx,1725,chipY,240,62,prettyDate,p.paper,p.line,p.ink,700,29,'left');
+ const statusText=missing?`${missing} more linked activit${missing===1?'y is':'ies are'} still needed to finish this challenge on this day.`:'All linked activities are confirmed for this day. A Guardian can now award the challenge bonus.';
+ p70Round(ctx,640,chipY+96,1315,134,28,p.paper,p.line,2);
+ ctx.fillStyle=p.ink;ctx.font=p70Font(34,760);ctx.fillText(progress>=goal?'🌷 Goal reached!':'🌱 Keep growing!',676,chipY+145);
+ p70DrawLines(ctx,statusText,676,chipY+190,1245,30,p.muted,540,40,3,'left');
+ // Linked activities section
+ const sectionTop=1030;ctx.fillStyle=p.ink;ctx.font=p70Font(52,800);ctx.fillText("Today's linked activities",160,sectionTop);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(31,560);ctx.fillText(`Requirement details for ${prettyDate}`,160,sectionTop+52);
+ p70Round(ctx,148,sectionTop+92,2104,listH,36,p.panel,p.line,2);
+ if(!entries.length){ctx.fillStyle=p.muted;ctx.font=p70Font(38,540);ctx.fillText('No linked activities configured for this challenge.',190,sectionTop+220);} 
+ entries.forEach((e,i)=>{
+   const col=i%2,row=Math.floor(i/2),x=182+col*1020,y=sectionTop+122+row*rowH,w=980,h=122;
+   p70Round(ctx,x,y,w,h,24,p.paper,p.line,2);
+   ctx.fillStyle=e.ok?p.good:p.muted;ctx.font=p70Font(46,800);ctx.fillText(e.ok?'✓':'○',x+26,y+76);
+   const title=p70Wrap(ctx,`${String(e.icon||'🌷')} ${String(e.name||'Activity')} · ${e.kind==='rule'?'Rule':e.kind==='routine'?'Routine':'Task'}`,w-240,p70Font(37,700),2);
+   ctx.fillStyle=p.ink;ctx.font=p70Font(37,700);ctx.textAlign='left';title.forEach((line,idx)=>ctx.fillText(line,x+90,y+47+idx*42));
+   ctx.fillStyle=e.ok?p.good:p.muted;ctx.font=p70Font(29,760);ctx.fillText(e.ok?'Confirmed today':'Not confirmed today',x+90,y+94);
+   ctx.textAlign='right';ctx.fillStyle=e.ok?p.good:p.muted;ctx.font=p70Font(30,760);ctx.fillText(e.ok?'Done':'Needed',x+w-26,y+74);
+ });
+ ctx.strokeStyle=p.line;ctx.beginPath();ctx.moveTo(150,canvas.height-123);ctx.lineTo(2250,canvas.height-123);ctx.stroke();
+ p70Pill(ctx,150,canvas.height-103,620,58,`Approved by ${guardian}`,p.paper,p.line,p.ink,680,29,'left');
+ ctx.textAlign='right';ctx.fillStyle=p.muted;ctx.font=p70Font(29,540);ctx.fillText('One little step at a time',2240,canvas.height-64);
+ return canvas;
+};
+
+const P70_CSS=String.raw`
+#app .p70-milestone-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#app .p70-milestone-auto{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#fff4d8;border:1px solid #edd6a6;color:#8a6b33;font-size:.8rem;font-weight:780;line-height:1.3;max-width:100%}
+#app .p70-auto-short{background:#fff8e6!important;border-color:#ecd6aa!important;color:#856938!important}
+#app .p69-milestone-list .p69-milestone-details .muted{margin-bottom:0}
+#app .p69-milestone-list .p69-milestone-actions>.p70-auto-short{white-space:nowrap}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P70_BUILD}">${P70_CSS}</style>`);
+/* ===== End Phase 6F.2.13 ===== */
+/* ===== Phase 6F.2.14 — Desktop/mobile management polish and share card typography ===== */
+const P71_BUILD='mlsg-6f214-polish-20261121';
+function p71LineSet(ctx,str,width,size,weight=760,maxLines=2){
+ const font=p70Font(size,weight);ctx.font=font;
+ const tokens=String(str||'').trim().split(/\s+/).filter(Boolean),lines=[];let curr='';
+ for(const token of tokens){const next=curr?curr+' '+token:token;
+  if(curr&&ctx.measureText(next).width>width){lines.push(curr);curr=token;}else curr=next;
+ }
+ if(curr)lines.push(curr);
+ if(!lines.length)lines.push('');
+ if(lines.length>maxLines){let last=lines.slice(maxLines-1).join(' ');while(last.length&&ctx.measureText(last+'…').width>width)last=last.slice(0,-1);lines.splice(maxLines-1,lines.length-maxLines+1,last+'…');}
+ return lines.map(line=>{if(ctx.measureText(line).width<=width)return line;let value='';for(const char of [...line]){if(ctx.measureText(value+char+'…').width>width)break;value+=char;}return value+'…';});
+}
+function p71Label(ctx,str,x,y,width,size,color,weight=700,maxLines=2,lineHeight=1.25,align='left'){
+ ctx.save();ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.font=p70Font(size,weight);
+ const rows=p71LineSet(ctx,str,width,size,weight,maxLines);rows.forEach((line,i)=>ctx.fillText(line,x,y+i*size*lineHeight,width));ctx.restore();return rows.length;
+}
+function p71Chip(ctx,x,y,w,text,p,fill=p.paper,size=29){
+ p70Round(ctx,x,y,w,68,34,fill,p.line,2);
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.ink;ctx.font=p70Font(size,700);ctx.fillText(text,x+w/2,y+34,w-28);ctx.restore();
+}
+function p71CardCanvas(height,p,heading,subtitle){
+ const canvas=document.createElement('canvas');canvas.width=2400;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return null;
+ ctx.fillStyle=p.bg;ctx.fillRect(0,0,2400,height);p70Round(ctx,42,39,2316,height-78,54,p.paper,p.line,4);
+ p70Round(ctx,76,73,2248,height-145,37,p.paper,p.line,1);
+ ctx.textAlign='center';ctx.fillStyle=p.muted;ctx.font=p70Font(28,800);ctx.fillText('MY LITTLE STAR GARDEN',1200,153);
+ ctx.fillStyle=p.ink;ctx.font=p70Font(84,820);ctx.fillText(heading,1200,264,2080);
+ ctx.fillStyle=p.muted;ctx.font=p70Font(39,550);ctx.fillText(subtitle,1200,328,2000);
+ // Restrained small corner decorations (in the app's existing color palette).
+ ctx.fillStyle=p.gold;ctx.font=p70Font(38,700);ctx.fillText('✦',280,239);ctx.fillText('✧',2120,245);
+ ctx.textAlign='left';return {canvas,ctx};
+}
+function p71StepTile(ctx,item,x,y,w,h,p){
+ p70Round(ctx,x,y,w,h,24,p.paper,p.line,2);
+ const ok=!!item.ok,excused=!!item.excused;
+ ctx.fillStyle=ok?p.good:excused?p.gold:p.muted;ctx.font=p70Font(46,850);ctx.textAlign='left';ctx.fillText(ok?'✓':excused?'•':'○',x+25,y+79);
+ const status=ok?'Done':excused?'Excused':'Needed';
+ p71Label(ctx,`${item.icon||'🌷'} ${item.name||'Little step'}`,x+90,y+51,w-282,36,p.ink,700,2,1.15);
+ p71Label(ctx,status,x+w-28,y+76,145,28,ok?p.good:p.muted,780,1,1,'right');
+}
+function p71Footer(ctx,p,y,width,approved,detail){
+ ctx.strokeStyle=p.line;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(152,y-39);ctx.lineTo(width-152,y-39);ctx.stroke();
+ p71Chip(ctx,152,y-20,490,`✓ Approved by ${String(approved||'Guardian').slice(0,24)}`,p,p.panel,28);
+ p71Label(ctx,detail,width-154,y+27,1120,30,p.muted,540,1,1,'right');
+}
+function p71AchievementCard(record,guardianName){
+ if(!['task','routine'].includes(record?.kind)||!record?.obj)return null;
+ const isRoutine=record.kind==='routine',p=p69Palette(),obj=record.obj,day=record.date||p2Date(),prettyDate=p69HumanDate(day);
+ const data=isRoutine?p45RoutineState(obj,day):null,entries=data?.members||[],stepRows=Math.ceil(entries.length/2);
+ const sectionH=isRoutine?Math.max(262,stepRows*154+78):0;
+ const measure=document.createElement('canvas').getContext('2d');
+ const titleRows=measure?p71LineSet(measure,obj.name||'My Little Quest',1398,72,810,2).length:2;
+ const sectionTop=1180,boxTop=1245,totalH=isRoutine?boxTop+sectionH+210:(titleRows>1?1375:1270);
+ const result=p71CardCanvas(totalH,p,isRoutine?'My Lovely Routine':'A Little Achievement',isRoutine?'Little steps make a beautiful day':'One small victory to be proud of');if(!result)return null;
+ const {canvas,ctx}=result;
+ p70Round(ctx,155,380,2090,isRoutine?730:(titleRows>1?790:685),48,p.soft,p.line,3);
+ p70Round(ctx,225,460,345,345,42,p.panel,p.line,2);
+ ctx.textAlign='center';ctx.font='218px serif';ctx.fillStyle=p.ink;ctx.fillText(String(obj.icon||'🌷'),396,695);ctx.textAlign='left';
+ const titleLines=p71Label(ctx,obj.name||'My Little Quest',655,505,1398,72,p.ink,810,2,1.16);
+ const subtitleTop=505+titleLines*84+20;
+ const lead=isRoutine?'Every step tells a little story of practice.':'I completed my quest today!';
+ p71Label(ctx,lead,655,subtitleTop,1370,36,p.muted,560,2,1.18);
+ const pillsY=subtitleTop+43;
+ p71Chip(ctx,655,pillsY,380,isRoutine?'🌱 Routine complete':'✨ Quest complete',p);
+ p71Chip(ctx,1051,pillsY,445,prettyDate,p);
+ if(isRoutine){p71Chip(ctx,1511,pillsY,280,`${data.done}/${data.total} steps`,p);p71Chip(ctx,1805,pillsY,265,`${data.excused} excused`,p);}
+ else{const stars=Number(obj.stars)||0;p71Chip(ctx,1511,pillsY,315,`⭐ ${stars} star${stars===1?'':'s'}`,p);p71Chip(ctx,1841,pillsY,229,'🌷 Well done!',p);}
+ const infoTop=pillsY+94;
+ p70Round(ctx,655,infoTop,1415,isRoutine?148:196,28,p.paper,p.line,2);
+ p71Label(ctx,isRoutine?'The routine is a collection of individual quests':'A keepsake for a lovely achievement',688,infoTop+46,1350,34,p.ink,780,1);
+ p71Label(ctx,isRoutine?'Stars are earned from individual steps, never twice for the routine container.':'Your effort was seen and approved. Keep growing, one little win at a time.',688,infoTop+91,1340,31,p.muted,550,2,1.24);
+ if(!isRoutine){p71Chip(ctx,690,infoTop+121,480,`Guardian: ${String(guardianName||'Guardian').slice(0,25)}`,p,p.soft,28);p71Footer(ctx,p,totalH-135,2400,guardianName,'A little keepsake from your Star Garden');}
+ else{
+  p71Label(ctx,'MY ROUTINE STEPS',156,sectionTop-8,1180,43,p.ink,820,1);
+  p71Label(ctx,`${data.done} completed · ${data.excused} excused · ${Math.max(0,data.total-data.done-data.excused)} still needed`,156,sectionTop+47,1900,31,p.muted,560,1);
+  p70Round(ctx,145,boxTop,2110,sectionH,36,p.panel,p.line,2);
+  if(!entries.length)p71Label(ctx,'No routine steps available for this date.',196,boxTop+105,1600,36,p.muted,560);
+  entries.forEach((m,i)=>{
+   const x=182+(i%2)*1020,y=boxTop+30+Math.floor(i/2)*154;
+   p71StepTile(ctx,{icon:m.task?.icon,name:m.task?.name,ok:!!m.credited,excused:!!m.excused},x,y,980,132,p);
+  });
+  p71Footer(ctx,p,totalH-135,2400,guardianName,'A little keepsake of every step');
+ }
+ return canvas;
+}
+const p71PriorDraw=p68DrawCard;
+p68DrawCard=function(record,guardianName){return p71AchievementCard(record,guardianName)||p71PriorDraw(record,guardianName);};
+function p71ChallengeProgressCard(record,guardianName){
+ if(record?.mode==='certificate'||!record?.obj)return null;
+ const p=p69Palette(),ch=record.obj,day=record.date||p2Date(),prettyDate=p69HumanDate(day),goal=Math.max(1,Number(record.goal)||1),days=Math.min(goal,Math.max(0,Number(record.progress)||0));
+ const entries=p64ChallengeItems(ch).map(item=>({...p64EntryInfo(item,day),kind:item.kind})),checked=entries.filter(x=>x.ok).length,total=entries.length,missing=Math.max(0,total-checked),pct=total?checked/total:0;
+ const rows=Math.ceil(total/2),listH=Math.max(272,rows*150+86),boxTop=1208,height=boxTop+listH+210;
+ const out=p71CardCanvas(height,p,'My Growing Challenge','Every little good habit counts');if(!out)return null;
+ const {canvas,ctx}=out;const bonus=Number(ch.stars)||0;
+ // The name and the entire progress summary stay within ONE surface.
+ p70Round(ctx,150,380,2100,670,48,p.soft,p.line,3);
+ p70Round(ctx,230,466,340,340,44,p.panel,p.line,2);
+ ctx.fillStyle=p.ink;ctx.font='210px serif';ctx.textAlign='center';ctx.fillText(String(ch.icon||'🌷'),400,696);ctx.textAlign='left';
+ const lines=p71Label(ctx,ch.name||'My Challenge',648,497,1420,68,p.ink,830,2,1.16);
+ const subtitleY=497+lines*82+5;
+ p71Label(ctx,'Practicing little good habits every day.',648,subtitleY,1350,34,p.muted,550,1);
+ // Activity progress is deliberately separate from qualifying-days progress.
+ p71Label(ctx,"TODAY'S LINKED ACTIVITIES",648,subtitleY+71,1150,29,p.muted,790,1);
+ p71Label(ctx,`${checked} of ${total} confirmed`,648,subtitleY+125,1200,47,p.ink,830,1);
+ p71Chip(ctx,1709,subtitleY+69,278,`${Math.round(pct*100)}% today`,p,p.paper,28);
+ const barY=subtitleY+154;
+ p70Round(ctx,650,barY,1340,42,21,p.paper,p.line,2);
+ if(pct>0)p70Round(ctx,650,barY,Math.max(22,1340*pct),42,21,p.good);
+ const chipsY=barY+67;
+ p71Chip(ctx,648,chipsY,442,`${days}/${goal} qualifying day${goal===1?'':'s'}`,p,p.paper,28);
+ p71Chip(ctx,1106,chipsY,338,`${missing} still needed`,p,p.paper,28);
+ p71Chip(ctx,1460,chipsY,292,`+${bonus} ⭐ bonus`,p,p.paper,28);
+ p71Chip(ctx,1767,chipsY,220,prettyDate,p,p.paper,27);
+ const guidance=total===0?'No linked requirements are configured yet.':missing===0?'All linked activities are confirmed today. Qualifying days and Guardian approval are tracked separately.':`Finish the ${missing} remaining linked activit${missing===1?'y':'ies'} to qualify this day.`;
+ p71Label(ctx,guidance,648,chipsY+100,1375,31,p.muted,620,2,1.22);
+ // Linked requirement list; based on the original challenge evaluation model.
+ p71Label(ctx,"TODAY'S REQUIREMENTS",155,1102,1570,43,p.ink,820,1);
+ p71Label(ctx,`${prettyDate} · ${checked} completed · ${missing} remaining`,155,1158,1850,31,p.muted,560,1);
+ p70Round(ctx,145,boxTop,2110,listH,37,p.panel,p.line,2);
+ if(!entries.length)p71Label(ctx,'No linked activities selected.',190,boxTop+104,1700,36,p.muted,560);
+ entries.forEach((e,i)=>{
+  const x=182+(i%2)*1020,y=boxTop+30+Math.floor(i/2)*150;
+  p71StepTile(ctx,{icon:e.icon,name:`${e.name} · ${e.kind==='rule'?'Rule':e.kind==='routine'?'Routine':'Task'}`,ok:e.ok},x,y,980,132,p);
+ });
+ p71Footer(ctx,p,height-130,2400,guardianName,'One little step at a time');
+ return canvas;
+}
+const p71PriorChallengeCard=p50PaintChallengeCard;
+p50PaintChallengeCard=function(record,guardianName){return p71ChallengeProgressCard(record,guardianName)||p71PriorChallengeCard(record,guardianName);};
+
+// Milestone reward status sits with the lifetime-star requirement, not in the Edit column.
+const p71PriorMilestones=p40MilestonePage;
+p40MilestonePage=function(){
+ const root=document.createElement('div');root.innerHTML=p71PriorMilestones();
+ root.querySelectorAll('.p40-pathrow').forEach(row=>{
+  const edit=row.querySelector('[data-p40-action="milestone-edit"]');if(!edit)return;
+  const m=state.p40Milestones.find(x=>x.id===edit.dataset.id);if(!m||m.rewardType!=='stars')return;
+  const details=row.querySelector('.p69-milestone-details,.grow');if(!details)return;
+  const old=details.querySelector('.p70-milestone-meta');if(old)old.remove();
+  const awarded=(state.summary?.transactions||[]).some(t=>t.id==='milestone-stars:'+m.id&&!t.reversedAt);
+  details.insertAdjacentHTML('beforeend',`<div class="p71-milestone-meta"><span class="p71-milestone-badge">${awarded?'✓ Bonus stars awarded automatically':'✨ Bonus stars award automatically when unlocked'}</span></div>`);
+  row.querySelectorAll('.p70-auto-short,.p69-milestone-actions .chip').forEach(el=>{if(/automatic|milestone/i.test(el.textContent))el.remove();});
+  row.classList.add('p71-star-milestone');
+ });
+ return root.innerHTML;
+};
+
+// Styling only: preserve existing buttons, handlers, selection, and pagination.
+const P71_STYLES=String.raw`
+#app .p69-milestone-list{gap:14px!important}
+#app .p69-milestone-list .p40-pathrow{grid-template-columns:64px minmax(0,1fr) minmax(115px,max-content)!important;gap:14px 20px!important;min-height:118px;padding:19px 23px!important;background:#fffdfd!important}
+#app .p69-milestone-list .p69-milestone-icon{font-size:1.85rem}
+#app .p69-milestone-list .p69-milestone-details strong{font-size:1.1rem;line-height:1.34}
+#app .p69-milestone-list .p69-milestone-details p{margin-top:5px;line-height:1.5}
+#app .p69-milestone-list .p69-milestone-actions{margin:0!important;align-self:center;justify-content:flex-end;gap:8px}
+#app .p69-milestone-list .p69-milestone-actions .btn{min-width:100px;min-height:45px}
+#app .p71-milestone-meta{margin-top:9px;display:flex;flex-wrap:wrap;gap:8px}
+#app .p71-milestone-badge{display:inline-flex;align-items:center;max-width:100%;padding:7px 11px;border-radius:999px;background:#f5f0fb;border:1px solid #e4d7ec;color:#76587f;line-height:1.35;font-size:.78rem;font-weight:760}
+#app .p69-challenge-card{display:flex;flex-direction:column;min-width:0;height:100%;gap:9px}
+#app .p69-challenge-card>.p2-row{gap:8px;align-items:flex-start}
+#app .p69-challenge-card .p69-challenge-actions{margin-top:auto!important;padding-top:4px;gap:9px!important}
+#app .p69-challenge-card .p69-challenge-actions .btn{min-height:45px!important;font-size:.84rem;line-height:1.3;padding:10px 12px}
+#app .p43-rule-actions>.btn,#app .p43-routine-actions>.btn,#app .p42-manage-task-actions>.btn,#app .p42-reward-actions>.btn,#app .p51-task-actions>.btn{min-height:45px!important;line-height:1.3!important;white-space:normal!important;text-align:center!important;justify-content:center!important;align-items:center!important}
+@media(min-width:960px){
+ #app .p69-challenge-card .p69-challenge-actions:not(:has(.p69-award)){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ #app .p69-challenge-card .p69-challenge-actions:not(:has(.p69-award))>.p69-archive{grid-column:auto!important}
+ #app .p69-milestone-list .p40-pathrow{padding:21px 24px!important}
+}
+@media(max-width:760px){
+ #app .p69-milestone-list .p40-pathrow{grid-template-columns:50px minmax(0,1fr)!important;padding:15px 14px!important;row-gap:11px!important;column-gap:12px!important;min-height:0}
+ #app .p69-milestone-list .p69-milestone-icon{grid-row:1;grid-column:1!important;align-self:start}
+ #app .p69-milestone-list .p69-milestone-details{grid-column:2!important;grid-row:1!important;min-width:0}
+ #app .p69-milestone-list .p69-milestone-actions{grid-column:1/-1!important;grid-row:2!important;justify-content:flex-start!important;padding-top:3px!important}
+ #app .p69-milestone-list .p69-milestone-actions>.btn{min-width:110px;max-width:180px;flex:0 1 auto!important}
+ #app .p71-milestone-badge{font-size:.75rem}
+ #app .p42-manage-task-actions,#app .p43-rule-actions,#app .p43-routine-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ #app .p43-routine-actions>.p43-routine-primary,#app .p43-routine-actions>.p33-routine-award{grid-column:1/-1!important}
+ #app .p43-rule-actions>.btn:last-child,#app .p43-routine-actions>.btn:last-child{grid-column:1/-1!important}
+ #app .p42-reward-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ #app .p42-reward-actions>.p42-reward-primary{grid-column:1/-1!important}
+ #app .p42-reward-actions>.p42-reward-archive{grid-column:1/-1!important}
+ #app .p69-challenge-card .p69-challenge-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:380px){
+ #app .p43-rule-actions>.btn,#app .p43-routine-actions>.btn,#app .p42-manage-task-actions>.btn,#app .p42-reward-actions>.btn{font-size:.79rem!important;padding:10px 6px!important;overflow-wrap:anywhere}
+ #app .p69-challenge-card .p69-challenge-actions .btn{font-size:.8rem!important;padding:9px 6px!important}
+}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P71_BUILD}">${P71_STYLES}</style>`);
+/* ===== End Phase 6F.2.14 ===== */
+
+
+/* ===== Phase 6F.2.15 — Historical weekly challenge awards + lifetime claim visibility =====
+   Printable challenge star sheets are DESIGN ONLY this phase; no print controls yet.
+   Keeps the existing challenge:ID:WEEK transaction format, challenge store,
+   reward/voucher records, and Family Sync data model. */
+const P72_BUILD='mlsg-6f215-historical-challenge-claim-limits';
+
+// Hide a reward from Child Star Shop only when its configured LIFETIME claim
+// quota is exhausted. This is derived from already-synced vouchers; we do NOT
+// persist a hidden flag, archive a reward, or modify any Family Sync data.
+function p72LifetimeClaimsReached(reward){
+ if(!reward)return false;
+ const lifetime=reward.claimFrequency==='lifetime'||(!reward.claimFrequency&&Number(reward.maxClaims)>0);
+ return lifetime && !p64ClaimLimitOk(reward);
+}
+const p72PriorCard=p4RewardCard;
+p4RewardCard=function(reward){
+ if(state.view==='child'&&p72LifetimeClaimsReached(reward))return '';
+ return p72PriorCard(reward);
+};
+const p72PriorShop=childShop;
+childShop=function(){
+ if(state.view==='child'&&state.p4SelectedRewardId&&p72LifetimeClaimsReached(p4Reward(state.p4SelectedRewardId)))state.p4SelectedRewardId=null;
+ const root=document.createElement('div');root.innerHTML=p72PriorShop();
+ if(state.view!=='child'||state.p4SelectedRewardId||state.p64WishOpen)return root.innerHTML;
+ // A goal is kept in storage but must not advertise a fully claimed reward.
+ if(p72LifetimeClaimsReached(p4Reward(state.p56SavingGoal)))root.querySelector('.p56-saving-banner')?.remove();
+ const grid=root.querySelector('.p4-shop-grid');
+ if(grid&&![...grid.children].some(node=>node.matches('article,.p4-shop-card')))grid.outerHTML='<p class="p72-shop-empty">🌷 All available rewards have been collected for now. New surprises will appear when a Guardian adds or reopens a reward.</p>';
+ return root.innerHTML;
+};
+
+function p72UtcAddDays(date,days){
+ const dt=new Date(String(date)+'T12:00:00Z');if(!Number.isFinite(dt.getTime()))return '';
+ dt.setUTCDate(dt.getUTCDate()+days);return dt.toISOString().slice(0,10);
+}
+function p72WeekEnd(weekStart){return p72UtcAddDays(weekStart,6);}
+function p72WeekLabel(start){
+ const end=p72WeekEnd(start);
+ const pretty=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-PH',{month:'short',day:'numeric',timeZone:'UTC'});
+ return `${pretty(start)} – ${pretty(end)}, ${end.slice(0,4)}`;
+}
+function p72ChallengeCreatedWeek(ch){
+ const created=String(ch?.createdAt||'').slice(0,10);
+ return p2ValidDate(created)?p2WeekStart(created):null;
+}
+function p72EligiblePastWeeks(ch){
+ if(!ch||ch.archived||ch.period!=='weekly')return [];
+ const today=p2Date(),currentWeek=p2WeekStart(today),createdWeek=p72ChallengeCreatedWeek(ch),found=[];
+ let week=p72UtcAddDays(currentWeek,-7);
+ // Search up to one year of previous weeks; the app preserves historic awards
+ // indefinitely, while the management list remains small and responsive.
+ for(let i=0;i<52&&week;i++,week=p72UtcAddDays(week,-7)){
+  if(createdWeek&&week<createdWeek)break;
+  const weekEnd=p72WeekEnd(week);
+  if(weekEnd>=today||p2ChallengeClaimed(ch,weekEnd))continue;
+  const progress=p2ChallengeProgress(ch,weekEnd);
+  if(progress>=ch.targetCount)found.push({start:week,end:weekEnd,progress});
+ }
+ return found;
+}
+// Save the award in the same transaction store/ID format as current-week
+// challenge awards, so snapshots, backup validation, and merge dedupe keep
+// working. The approval time remains createdAt; the earned week is in ID.
+async function p72AwardPastWeek(id,week){
+ if(!safeGuardian())throw Error('Please unlock Guardian Mode before awarding stars.');
+ const ch=state.p2Challenges.find(c=>c.id===id);
+ if(!ch||ch.archived||ch.period!=='weekly')throw Error('This challenge is not a currently available weekly challenge.');
+ if(!p2ValidDate(week)||week!==p2WeekStart(week))throw Error('Choose a valid Monday for the completed week.');
+ const end=p72WeekEnd(week),today=p2Date();
+ if(!(end<today)||week>=p2WeekStart(today))throw Error('A past-week bonus can only be awarded after that week has ended.');
+ const created=p72ChallengeCreatedWeek(ch);
+ if(created&&week<created)throw Error('This challenge did not exist during the selected week.');
+ const goal=Math.max(1,Number(ch.targetCount)||1),progress=p2ChallengeProgress(ch,end);
+ if(progress<goal)throw Error('The required activities were not all completed in that week.');
+ const amount=Number(ch.stars);
+ if(!Number.isSafeInteger(amount)||amount<0)throw Error('The challenge bonus is not a valid whole-star amount.');
+ const base=`challenge:${ch.id}:${week}`;
+ const rows=await getAll('transactions');
+ if(rows.some(t=>t.type==='challenge'&&!t.reversedAt&&(t.id===base||t.id.startsWith(base+':redo:'))))throw Error('This challenge has already awarded stars for the selected week.');
+ // A reversed award retains its original key; use the existing redo suffix.
+ const idForTransaction=rows.some(t=>t.id===base)?`${base}:redo:${uniqueId()}`:base;
+ const actor=p56ActorId(),actorName=p56ActorName(actor);
+ const record={id:idForTransaction,type:'challenge',amount,reason:`${ch.name} · ${p72WeekLabel(week)}`,challengeId:ch.id,createdAt:iso(),source:'guardian',guardianId:actor,guardianName:actorName};
+ await atomic(['transactions'],tx=>tx.objectStore('transactions').add(record));
+ await refresh();
+ return record;
+}
+const p72PriorManage=guardianManage;
+guardianManage=function(){
+ const root=document.createElement('div');root.innerHTML=p72PriorManage();
+ if(state.view!=='guardian'||state.p2ManageTab!=='challenges')return root.innerHTML;
+ for(const edit of root.querySelectorAll('[data-p2-action="challenge-edit"]')){
+  const ch=state.p2Challenges.find(x=>x.id===edit.dataset.id),card=edit.closest('.p69-challenge-card,.p2-card');
+  if(!card||!ch||ch.archived||ch.period!=='weekly')continue;
+  const weeks=p72EligiblePastWeeks(ch);
+  if(!weeks.length)continue;
+  const holder=document.createElement('details');holder.className='p72-historical-weeks';
+  holder.innerHTML=`<summary>🗓️ ${weeks.length} earlier completed week${weeks.length===1?'':'s'} ready for Guardian award</summary><div class="p72-history-content"><p class="p2-muted">These weeks were completed but have no recorded challenge award. Each week can earn its bonus once, even after the next week begins.</p>${weeks.map(w=>`<div class="p72-historical-week"><div class="grow"><strong>${esc(p72WeekLabel(w.start))}</strong><small>${money(Math.min(w.progress,ch.targetCount))} / ${money(ch.targetCount)} qualifying ${ch.matchMode==='all'||ch.distinctDays?'days':'activities'} · ${money(ch.stars)} bonus stars</small></div><button type="button" class="btn btn-rose btn-small" data-p72-action="award-past-week" data-id="${esc(ch.id)}" data-week="${esc(w.start)}">Award +${money(ch.stars)} ⭐</button></div>`).join('')}</div>`;
+  card.append(holder);
+ }
+ return root.innerHTML;
+};
+const p72PriorChallengeDetail=p63ChallengeDetail;
+p63ChallengeDetail=function(ch){
+ const root=document.createElement('div');root.innerHTML=p72PriorChallengeDetail(ch);
+ if(ch?.period==='weekly'&&!ch.archived){
+  const weeks=p72EligiblePastWeeks(ch);
+  if(weeks.length){
+   const hint=document.createElement('p');hint.className='p72-child-past-note';
+   hint.textContent=`🌷 You completed ${weeks.length} earlier week${weeks.length===1?'':'s'}! A Guardian can award the bonus under Manage Activities → Challenges.`;
+   root.querySelector('.p63-challenge-result')?.after(hint);
+  }
+ }
+ return root.innerHTML;
+};
+document.addEventListener('click',async event=>{
+ const button=event.target.closest?.('[data-p72-action="award-past-week"]');if(!button)return;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+ if(button.disabled)return;
+ try{
+  const week=button.dataset.week,ch=state.p2Challenges.find(x=>x.id===button.dataset.id);
+  if(!ch)throw Error('Challenge not found.');
+  const ok=await p38Confirm(`Award ${money(ch.stars)} bonus stars for “${ch.name}” for ${p72WeekLabel(week)}? This will be a permanent, dated star-history record. It will not reset the current week's progress.`);
+  if(!ok)return;
+  button.disabled=true;
+  await p72AwardPastWeek(ch.id,week);render();notice(`🌟 Awarded ${money(ch.stars)} stars for ${p72WeekLabel(week)}!`);
+ }catch(error){button.disabled=false;notice(error?.message||'Could not award the earlier week.',true);}
+},true);
+const P72_CSS=String.raw`
+#app .p72-historical-weeks{margin-top:14px;border:1px solid #e7c9d9;border-radius:14px;background:#fffafc;padding:11px 13px;min-width:0}
+#app .p72-historical-weeks>summary{font-size:.87rem;color:#925d79;font-weight:800;cursor:pointer;line-height:1.5}
+#app .p72-history-content{display:grid;gap:9px;padding-top:11px}
+#app .p72-historical-week{background:#fff;border:1px solid #edd7e3;border-radius:12px;padding:11px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+#app .p72-historical-week .grow{min-width:0;flex:1 1 210px;display:grid;gap:4px}
+#app .p72-historical-week strong{font-size:.86rem;color:#6b5060}
+#app .p72-historical-week small{color:#856b7c;font-size:.76rem;line-height:1.4}
+#app .p72-historical-week button{min-height:42px;flex:0 1 auto;white-space:normal}
+#app .p72-child-past-note{color:#8a607b;font-size:.86rem;border:1px solid #eed5e0;border-radius:12px;padding:12px;background:#fff8fc;line-height:1.5;margin-top:12px}
+#app .p72-shop-empty{padding:17px;border-radius:14px;background:#fff8fc;color:#886b81;border:1px dashed #e8cbdb;text-align:center}
+@media(max-width:590px){#app .p72-historical-week button{width:100%;flex-basis:100%}}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P72_BUILD}">${P72_CSS}</style>`);
+/* ===== End Phase 6F.2.15 ===== */
+
+/* ===== Phase 6F.2.16: adaptive A6 printable Challenge trackers ===== */
+const P73_BUILD='mlsg-6f216-adaptive-challenge-sticker-trackers';
+const p73Escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+function p73TrackerDefinition(ch){
+ const items=p64ChallengeItems(ch).map(item=>{
+  const info=p64EntryInfo(item,p2Date());
+  return {kind:item.kind,name:info.name,icon:info.icon};
+ });
+ const goal=Math.max(1,Math.min(100,Number(ch.targetCount)||1));
+ const qualifyingDays=ch.matchMode!=='any'||!!ch.distinctDays;
+ // A one-day ALL challenge needs each selected activity; one ANY action needs only one star.
+ const mode=qualifyingDays&&goal===1&&ch.matchMode!=='any'?'linked':qualifyingDays?'days':'activities';
+ const units=mode==='linked'?(items.length?items.map((entry,i)=>({...entry,number:i+1})): [{number:1,name:'Your chosen activity',icon:'🌷',kind:'task'}]):
+  Array.from({length:goal},(_,i)=>({number:i+1,name:mode==='days'?`Qualifying day ${i+1}`:`Completed activity ${i+1}`,icon:mode==='days'?'📅':'🌷',kind:mode}));
+ const ruleText=mode==='linked'?'Add one sticker after each linked activity is Guardian-confirmed.':mode==='days'?
+  `Add one sticker for each qualifying day (${ch.matchMode==='any'?'any selected activity':'all linked activities'} confirmed).`:
+  'Add one sticker for each eligible, Guardian-confirmed activity.';
+ return {id:ch.id,title:ch.name,icon:ch.icon||'🏆',goal,mode,units,items,ruleText,period:ch.period,bonus:Number(ch.stars)||0};
+}
+function p73CardPieces(def){
+ const cap=def.mode==='linked'?10:20,parts=[];
+ for(let first=0;first<def.units.length;first+=cap)parts.push(def.units.slice(first,first+cap));
+ return parts.length?parts:[[]];
+}
+function p73PrintCard(def,part,partIndex,partCount,copyNo){
+ const isNamed=def.mode==='linked';
+ const slots=part.map(item=>`<div class="slot ${isNamed?'named':'counted'}"><span class="star-hole" aria-hidden="true">☆</span><div class="slot-caption">${isNamed?`<strong>${p73Escape(item.icon)} ${p73Escape(item.name)}</strong><small>${p73Escape(item.kind)}</small>`:`<strong>${p73Escape(item.name)}</strong><small>Date: __________</small>`}</div></div>`).join('');
+ const typename=isNamed?`${def.units.length} linked activities`:def.mode==='days'?`${def.goal} qualifying day${def.goal===1?'':'s'}`:`${def.goal} activities`;
+ const partCaption=partCount>1?` · Part ${partIndex+1}/${partCount}`:'';
+ return `<article class="tracker"><div class="tracker-inner"><div class="flowers">🌸 <span>✧ · ✧</span> 🌷</div><div class="kicker">MY LITTLE STAR GARDEN · LITTLE CHALLENGES</div><div class="tracker-title"><span class="tracker-icon">${p73Escape(def.icon)}</span><h2>${p73Escape(def.title)}</h2></div><div class="tracker-meta"><span>⭐ ${p73Escape(typename)}${p73Escape(partCaption)}</span><span class="bonus">+${p73Escape(def.bonus)} ⭐</span></div><div class="date-box">${def.period==='weekly'?'Week of:':'Challenge date(s):'} __________________</div><p class="instructions">${p73Escape(def.ruleText)}</p><div class="stamp-list ${isNamed?'list-mode':'star-mode'}">${slots}</div><div class="tracker-foot"><span>✿ Stick the stars as you grow!</span><span>Guardian: __________</span></div></div></article>`;
+}
+function p73StickerSheets(count){
+ const requested=Math.max(1,count),perSheet=80,html=[];
+ for(let offset=0;offset<requested;offset+=perSheet){
+  const remaining=Math.min(perSheet,requested-offset);
+  const stars=Array.from({length:remaining},()=>'<div class="sticker-guide"><span class="gold-star">★</span></div>').join('');
+  html.push(`<section class="a4-page stickers-page"><div class="stickers-inner"><div class="sticker-top"><div>🌸 MY LITTLE STAR GARDEN</div><h2>My Little Golden Stars</h2><p>Cut around each dotted circle. Stick a star after a Guardian confirms your progress!</p></div><div class="stickers-grid">${stars}</div><div class="sticker-bottom">✨ Little steps, lovely progress ✨</div></div></section>`);
+ }
+ return html.join('');
+}
+function p73PrintDocument(ch){
+ const def=p73TrackerDefinition(ch),pieces=p73CardPieces(def),cards=[];
+ // Four complete sets, with continuation cards when a challenge has many activities/days.
+ for(let copy=0;copy<4;copy++)pieces.forEach((part,i)=>cards.push(p73PrintCard(def,part,i,pieces.length,copy)));
+ const trackerPages=[];
+ for(let i=0;i<cards.length;i+=4)trackerPages.push(`<section class="a4-page cards-page">${cards.slice(i,i+4).join('')}</section>`);
+ const requiredStickers=def.units.length*4,stickerCount=Math.ceil((requiredStickers+8)/80)*80;
+ const css=String.raw`
+ *{box-sizing:border-box}html,body{margin:0;padding:0;background:#f3edf4;color:#674c61;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+ .toolbar{position:sticky;top:0;z-index:3;background:#fff9fc;border-bottom:1px solid #ead3df;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 5px 22px #6d4b6825}
+ button{border:1px solid #e7c9d9;background:#fff5fa;padding:11px 15px;border-radius:11px;color:#855875;font-weight:800;cursor:pointer}button.primary{background:#a45b8a;color:white;border-color:#a45b8a}.description{font-size:12px;color:#846777;flex-basis:100%;text-align:center}
+ .papers{display:grid;justify-items:center;gap:18px;padding:18px 0 28px}
+ .a4-page{width:210mm;height:297mm;background:#fffefb;box-shadow:0 15px 38px #674c612f;overflow:hidden;break-after:page;page-break-after:always;position:relative}
+ .cards-page{display:grid;grid-template-columns:repeat(2,105mm);grid-template-rows:repeat(2,148.5mm)}
+ .tracker{width:105mm;height:148.5mm;padding:3.1mm;border:0.3mm dashed #b98aa6;break-inside:avoid;min-width:0;overflow:hidden}
+ .tracker-inner{position:relative;width:100%;height:100%;border:0.45mm solid #ebc9dd;border-radius:4mm;background:linear-gradient(155deg,#fff9fc 0%,#fffefb 65%,#f5f6e8 100%);display:flex;flex-direction:column;padding:3.2mm 3.2mm 2.7mm;gap:1.4mm}
+ .flowers{font-size:12pt;text-align:center;line-height:1}.flowers span{font-size:7pt;color:#d5a7bc;margin:0 2.5mm}.kicker{font-size:5.2pt;font-weight:900;letter-spacing:.08em;color:#ac789b;text-align:center}
+ .tracker-title{display:flex;align-items:center;gap:2.2mm;justify-content:center;min-height:12mm}.tracker-icon{font-size:19pt}.tracker-title h2{font-size:12pt;line-height:1.12;margin:0;color:#78516b;text-align:center;overflow-wrap:anywhere;max-height:16mm;overflow:hidden}
+ .tracker-meta{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:7.2pt;gap:2mm;color:#806079}.bonus{color:#ab8051;background:#fff1d6;padding:1.3mm 2mm;border-radius:4mm;white-space:nowrap}
+ .date-box{font-size:7pt;color:#94778b}.instructions{font-size:6.7pt;line-height:1.24;color:#8b7082;margin:0;min-height:8mm}
+ .stamp-list{flex:1;display:grid;align-content:start;overflow:hidden;min-height:0;padding-top:1mm}
+ .list-mode{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:15.7mm;column-gap:1.7mm;row-gap:1mm}
+ .slot{min-width:0;display:flex;align-items:center;gap:1.1mm;break-inside:avoid}.slot.named{border-bottom:.15mm solid #f0dce6}
+ .star-hole{color:#bc8bac;font-weight:500;font-size:19pt;line-height:1;display:inline-flex;align-items:center;justify-content:center;width:14mm;height:14mm;border:.2mm dashed #e1b3cc;border-radius:50%;flex:none}
+ .slot-caption{min-width:0;display:grid;align-content:center}.slot-caption strong{font-size:6.3pt;line-height:1.07;color:#705267;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.slot-caption small{font-size:5pt;line-height:1;color:#9f8696;text-transform:capitalize}
+ .star-mode{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:17.7mm;gap:1.3mm;align-content:start}
+ .star-mode::after{content:"🌱 Little good habits grow into big victories! 🌷";grid-column:1/-1;text-align:center;padding:4mm 0 1mm;font-size:7pt;color:#a97996;align-self:start}
+ .slot.counted{flex-direction:row;gap:1.5mm;align-items:center;justify-content:center;border:0.2mm solid #ead5e1;background:#fffdfd;border-radius:2.5mm}
+ .counted .star-hole{font-size:19pt;height:14mm}.counted .slot-caption strong{font-size:7.1pt;white-space:normal;text-align:left}.counted .slot-caption small{font-size:5.8pt;text-align:left;white-space:nowrap}
+ .tracker-foot{border-top:0.2mm solid #e7c8d9;padding-top:1.1mm;display:flex;align-items:center;justify-content:space-between;gap:2mm;font-size:5.7pt;color:#ad7698;font-weight:700}
+ .stickers-page{padding:9mm 12mm}.stickers-inner{border:0.4mm solid #e5bad1;border-radius:6mm;width:100%;height:100%;padding:6mm 7mm;background:linear-gradient(150deg,#fffefe,#fff7fb);display:flex;flex-direction:column;align-items:center;gap:5mm}
+ .sticker-top{text-align:center;color:#9b6888}.sticker-top div{letter-spacing:.1em;font-size:9pt;font-weight:900}.sticker-top h2{font-size:25pt;color:#845571;margin:3mm 0 1mm;font-family:system-ui;font-weight:800}.sticker-top p{font-size:9pt;margin:0 auto;max-width:150mm;line-height:1.4}
+ .stickers-grid{width:100%;display:grid;grid-template-columns:repeat(8,17mm);grid-auto-rows:19mm;align-content:start;justify-content:center;gap:0mm 3mm}
+ .sticker-guide{width:14mm;height:14mm;border:0.25mm dashed #d7a7c1;border-radius:50%;display:flex;align-items:center;justify-content:center;background:white}
+ .gold-star{color:#e8b34c;font-size:25pt;line-height:1;-webkit-text-stroke:.35mm #ce953d;text-shadow:0 .6mm 0 #fff6c6}
+ .sticker-bottom{font-size:10pt;color:#ab7795;margin-top:auto}
+ body.only-cards .stickers-page,body.only-stickers .cards-page{display:none}
+ @media screen and (max-width:820px){.papers{display:block;padding:10px;overflow-x:auto}.a4-page{zoom:.46;box-shadow:0 8px 30px #674c6130;margin:0 auto 24px}.toolbar{position:static}.description{font-size:11px}}
+ @media print{@page{size:A4 portrait;margin:0}html,body{background:white!important}.toolbar{display:none!important}.papers{display:block;padding:0}.a4-page{width:210mm;height:297mm;box-shadow:none;margin:0;zoom:1;break-after:page;page-break-after:always}body.only-cards .stickers-page,body.only-stickers .cards-page{display:none!important}body .a4-page:last-child{break-after:auto;page-break-after:auto}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+ `;
+ return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p73Escape(def.title)} — My Little Star Garden printable</title><style>${css}</style></head><body><header class="toolbar"><button class="primary" onclick="window.print()">🖨️ Print A4 Sheets</button><button onclick="document.body.className='only-cards'">Four Trackers / A4</button><button onclick="document.body.className='only-stickers'">Star Stickers Only</button><button onclick="document.body.className=''">Trackers + Stickers</button><div class="description">${cards.length} A6 trackers (${pieces.length} part${pieces.length===1?'':'s'} per copy × 4) · ${stickerCount} cut-out stars (${requiredStickers} needed) · A4 portrait · 100% / Actual size · No Fit to Page</div></header><main class="papers">${trackerPages.join('')}${p73StickerSheets(stickerCount)}</main></body></html>`;
+}
+const p73PreviousChallengeDetail=p63ChallengeDetail;
+p63ChallengeDetail=function(ch){
+ const root=document.createElement('div');root.innerHTML=p73PreviousChallengeDetail(ch);
+ const panel=root.querySelector('.p63-challenge-detail');if(panel&&ch&&!ch.archived){
+  const cta=document.createElement('div');cta.className='p73-print-cta';
+  cta.innerHTML=`<div><strong>🌟 My Printable Star Tracker</strong><p class="p2-muted">A6 tracker cards and matching golden stickers, sized for A4 paper. The star spaces adapt to this challenge's requirements.</p></div><button type="button" class="btn btn-soft" data-p73-action="tracker-print" data-id="${esc(ch.id)}">🖨️ Printable Sticker Tracker</button>`;
+  panel.append(cta);
+ }
+ return root.innerHTML;
+};
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-p73-action="tracker-print"]');if(!button)return;
+ event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+ try{
+  const ch=state.p2Challenges.find(x=>x.id===button.dataset.id);if(!ch)throw Error('This Challenge is no longer available.');
+  const popup=window.open('','_blank');const html=p73PrintDocument(ch);
+  if(popup){popup.document.open();popup.document.write(html);popup.document.close();popup.focus();}
+  else{const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Star-Garden-Printable-Challenge-Tracker.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),25000);notice('Pop-up was blocked. Downloaded a printable HTML instead—open it to print.');}
+ }catch(error){notice(error?.message||'The printable tracker could not be prepared.',true);}
+},true);
+const P73_CSS=String.raw`
+#app .p73-print-cta{border:1px solid #ead2e0;background:#fff7fb;border-radius:18px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#app .p73-print-cta>div{flex:1 1 240px;min-width:0}#app .p73-print-cta strong{color:#855678;font-size:1rem}#app .p73-print-cta .p2-muted{margin:6px 0 0;font-size:.85rem}#app .p73-print-cta button{flex:0 1 auto;white-space:normal;min-height:44px}
+@media(max-width:600px){#app .p73-print-cta button{width:100%}}
+`;
+document.head.insertAdjacentHTML('beforeend',`<style id="${P73_BUILD}">${P73_CSS}</style>`);
+/* ===== End Phase 6F.2.16 ===== */
+
+
+
+
+/* ===== End Phase 6F.2.12 ===== */
+
 </script>
 </body>
 </html>
